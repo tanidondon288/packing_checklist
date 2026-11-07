@@ -1,82 +1,84 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
-import '../data/domestic_template.dart';
-import '../data/item_storage.dart';
+import '../data/app_store.dart';
 import '../models/packing_item.dart';
+import '../widgets/item_dialog.dart';
 
-/// 持ち物の一覧画面。
+/// 持ち物の一覧画面。持ち物をカテゴリごとに表示する。
 class ChecklistScreen extends StatefulWidget {
-  const ChecklistScreen({super.key});
+  const ChecklistScreen({super.key, required this.store});
+
+  final AppStore store;
 
   @override
   State<ChecklistScreen> createState() => _ChecklistScreenState();
 }
 
+/// 持ち物の「⋮」メニューの選択肢。
+enum _ItemAction { edit, delete }
+
 class _ChecklistScreenState extends State<ChecklistScreen> {
-  final ItemStorage _storage = ItemStorage();
-  List<PackingItem> _items = [];
-  bool _isLoading = true;
+  /// 最後に選んだカテゴリ。次の追加で最初から選ばれた状態にする。
+  String? _lastCategoryId;
+
+  AppStore get _store => widget.store;
 
   @override
   void initState() {
     super.initState();
-    _loadItems();
+    _store.onSaveError = _showSaveError;
   }
 
-  Future<void> _loadItems() async {
-    List<PackingItem> items = [];
-    try {
-      items = await _storage.load();
-    } catch (error) {
-      debugPrint('保存データを読み込めませんでした: $error');
+  @override
+  void dispose() {
+    if (_store.onSaveError == _showSaveError) {
+      _store.onSaveError = null;
     }
+    super.dispose();
+  }
+
+  void _showSaveError(Object error) {
     if (!mounted) return;
-    setState(() {
-      _items = items;
-      _isLoading = false;
-    });
-  }
-
-  Future<void> _saveItems() async {
-    try {
-      await _storage.save(_items);
-    } catch (error) {
-      debugPrint('保存できませんでした: $error');
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存できませんでした')));
-    }
-  }
-
-  void _setChecked(PackingItem item, bool isChecked) {
-    setState(() {
-      item.isChecked = isChecked;
-    });
-    _saveItems();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('保存できませんでした')));
   }
 
   Future<void> _addItem() async {
-    final name = await showDialog<String>(
+    final categories = _store.categories;
+    final result = await showDialog<ItemDialogResult>(
       context: context,
-      builder: (context) => const _AddItemDialog(),
+      builder: (context) => ItemDialog(
+        title: '持ち物を追加',
+        confirmLabel: '追加',
+        categories: categories,
+        initialCategoryId: _lastCategoryId ?? categories.first.id,
+      ),
     );
-    if (name == null) return;
+    if (result == null) return;
 
-    setState(() {
-      _items.add(PackingItem(name: name));
-    });
-    _saveItems();
+    _lastCategoryId = result.categoryId;
+    _store.addItem(result.name, result.categoryId);
+  }
+
+  Future<void> _editItem(PackingItem item) async {
+    final result = await showDialog<ItemDialogResult>(
+      context: context,
+      builder: (context) => ItemDialog(
+        title: '持ち物を編集',
+        confirmLabel: '保存',
+        categories: _store.categories,
+        initialCategoryId: item.categoryId,
+        initialName: item.name,
+      ),
+    );
+    if (result == null) return;
+
+    _store.updateItem(item, name: result.name, categoryId: result.categoryId);
   }
 
   void _deleteItem(PackingItem item) {
-    final index = _items.indexOf(item);
-    setState(() {
-      _items.removeAt(index);
-    });
-    _saveItems();
+    final index = _store.deleteItem(item);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -86,17 +88,10 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           persist: false,
           action: SnackBarAction(
             label: '元に戻す',
-            onPressed: () => _restoreItem(item, index),
+            onPressed: () => _store.restoreItem(item, index),
           ),
         ),
       );
-  }
-
-  void _restoreItem(PackingItem item, int index) {
-    setState(() {
-      _items.insert(min(index, _items.length), item);
-    });
-    _saveItems();
   }
 
   Future<void> _uncheckAll(int checkedCount) async {
@@ -119,38 +114,41 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (confirmed != true) return;
 
-    setState(() {
-      for (final item in _items) {
-        item.isChecked = false;
-      }
-    });
-    _saveItems();
+    _store.uncheckAll();
   }
 
   Future<void> _addFromTemplate() async {
-    // 同じ名前の持ち物がすでにあれば、追加しない。
-    final existingNames = _items.map((item) => item.name).toSet();
-    final newNames = domesticTemplateNames
-        .where((name) => !existingNames.contains(name))
-        .toList();
-
-    if (newNames.isEmpty) {
-      ScaffoldMessenger.of(context)
+    final messenger = ScaffoldMessenger.of(context);
+    if (_store.templates.isEmpty) {
+      messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('テンプレートの持ち物はすべて追加済みです')));
+        ..showSnackBar(const SnackBar(content: Text('テンプレートがありません')));
       return;
     }
 
-    final skippedCount = domesticTemplateNames.length - newNames.length;
+    // 複数テンプレートの選択は後の段階で作る。今は先頭のテンプレートを使う。
+    final template = _store.templates.first;
+    // 同じ名前の持ち物がすでにあれば、追加しない。
+    final newItems = _store.newItemsFromTemplate(template);
+    if (newItems.isEmpty) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('「${template.name}」の持ち物はすべて追加済みです')),
+        );
+      return;
+    }
+
+    final skippedCount = template.items.length - newItems.length;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('国内旅行テンプレート'),
+        title: Text('「${template.name}」テンプレート'),
         scrollable: true,
         content: Text(
-          '次の ${newNames.length} 個を追加します。\n'
+          '次の ${newItems.length} 個を追加します。\n'
           '${skippedCount > 0 ? '（すでにある $skippedCount 個は追加しません）\n' : ''}'
-          '\n${newNames.join('、')}',
+          '\n${newItems.map((item) => item.name).join('、')}',
         ),
         actions: [
           TextButton(
@@ -166,48 +164,54 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (confirmed != true) return;
 
-    setState(() {
-      _items.addAll(newNames.map((name) => PackingItem(name: name)));
-    });
-    _saveItems();
+    _store.addTemplateItems(newItems);
   }
 
   @override
   Widget build(BuildContext context) {
-    final checkedCount = _items.where((item) => item.isChecked).length;
+    return ListenableBuilder(
+      listenable: _store,
+      builder: (context, _) {
+        final isLoading = _store.isLoading;
+        final items = isLoading
+            ? const <PackingItem>[]
+            : _store.currentChecklist.items;
+        final checkedCount = items.where((item) => item.isChecked).length;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('持ち物チェック'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        actions: [
-          TextButton(
-            onPressed: _isLoading ? null : _addFromTemplate,
-            child: const Text('テンプレート'),
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('持ち物チェック'),
+            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+            actions: [
+              TextButton(
+                onPressed: isLoading ? null : _addFromTemplate,
+                child: const Text('テンプレート'),
+              ),
+              TextButton(
+                onPressed: checkedCount == 0
+                    ? null
+                    : () => _uncheckAll(checkedCount),
+                child: const Text('一括解除'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: checkedCount == 0
-                ? null
-                : () => _uncheckAll(checkedCount),
-            child: const Text('一括解除'),
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _buildBody(checkedCount),
-      floatingActionButton: _isLoading
-          ? null
-          : FloatingActionButton(
-              onPressed: _addItem,
-              tooltip: '持ち物を追加',
-              child: const Icon(Icons.add),
-            ),
+          body: isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _buildBody(items, checkedCount),
+          floatingActionButton: isLoading
+              ? null
+              : FloatingActionButton(
+                  onPressed: _addItem,
+                  tooltip: '持ち物を追加',
+                  child: const Icon(Icons.add),
+                ),
+        );
+      },
     );
   }
 
-  Widget _buildBody(int checkedCount) {
-    if (_items.isEmpty) {
+  Widget _buildBody(List<PackingItem> items, int checkedCount) {
+    if (items.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -224,81 +228,102 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('$checkedCount / ${_items.length} 個 完了'),
+          child: Text('$checkedCount / ${items.length} 個 完了'),
         ),
         Expanded(
-          child: ListView.builder(
+          child: ListView(
             // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
             padding: const EdgeInsets.only(bottom: 88),
-            itemCount: _items.length,
-            itemBuilder: (context, index) {
-              final item = _items[index];
-              return CheckboxListTile(
-                key: ValueKey(item.id),
-                title: Text(item.name),
-                value: item.isChecked,
-                controlAffinity: ListTileControlAffinity.leading,
-                onChanged: (value) => _setChecked(item, value ?? false),
-                secondary: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: '削除',
-                  onPressed: () => _deleteItem(item),
-                ),
-              );
-            },
+            children: _buildGroupedTiles(items),
           ),
         ),
       ],
     );
   }
-}
 
-/// 持ち物の名前を入力するダイアログ。追加時は入力した名前を返す。
-class _AddItemDialog extends StatefulWidget {
-  const _AddItemDialog();
+  /// カテゴリの順に、見出しとそのカテゴリの持ち物を並べる。
+  /// 持ち物が1つもないカテゴリは表示しない。
+  List<Widget> _buildGroupedTiles(List<PackingItem> items) {
+    final tiles = <Widget>[];
+    for (final category in _store.categories) {
+      final itemsInCategory = items
+          .where((item) => item.categoryId == category.id)
+          .toList();
+      if (itemsInCategory.isEmpty) continue;
 
-  @override
-  State<_AddItemDialog> createState() => _AddItemDialogState();
-}
-
-class _AddItemDialogState extends State<_AddItemDialog> {
-  final TextEditingController _controller = TextEditingController();
-  String? _errorText;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _controller.text.trim();
-    if (name.isEmpty) {
-      setState(() {
-        _errorText = '名前を入力してください';
-      });
-      return;
+      tiles.add(
+        _CategoryHeader(
+          key: ValueKey('header-${category.id}'),
+          name: category.name,
+          checkedCount: itemsInCategory.where((item) => item.isChecked).length,
+          totalCount: itemsInCategory.length,
+        ),
+      );
+      tiles.addAll(itemsInCategory.map(_buildItemTile));
     }
-    Navigator.of(context).pop(name);
+    return tiles;
   }
+
+  Widget _buildItemTile(PackingItem item) {
+    return CheckboxListTile(
+      key: ValueKey(item.id),
+      title: Text(item.name),
+      value: item.isChecked,
+      controlAffinity: ListTileControlAffinity.leading,
+      onChanged: (value) => _store.setChecked(item, value ?? false),
+      secondary: PopupMenuButton<_ItemAction>(
+        tooltip: 'メニュー',
+        icon: const Icon(Icons.more_vert),
+        onSelected: (action) {
+          switch (action) {
+            case _ItemAction.edit:
+              _editItem(item);
+            case _ItemAction.delete:
+              _deleteItem(item);
+          }
+        },
+        itemBuilder: (context) => const [
+          PopupMenuItem(value: _ItemAction.edit, child: Text('編集')),
+          PopupMenuItem(value: _ItemAction.delete, child: Text('削除')),
+        ],
+      ),
+    );
+  }
+}
+
+/// カテゴリの見出し。カテゴリ名と、そのカテゴリの完了数を表示する。
+class _CategoryHeader extends StatelessWidget {
+  const _CategoryHeader({
+    super.key,
+    required this.name,
+    required this.checkedCount,
+    required this.totalCount,
+  });
+
+  final String name;
+  final int checkedCount;
+  final int totalCount;
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('持ち物を追加'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: InputDecoration(labelText: '持ち物の名前', errorText: _errorText),
-        onSubmitted: (_) => _submit(),
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              name,
+              style: theme.textTheme.titleSmall?.copyWith(color: color),
+            ),
+          ),
+          Text(
+            '$checkedCount / $totalCount',
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('キャンセル'),
-        ),
-        TextButton(onPressed: _submit, child: const Text('追加')),
-      ],
     );
   }
 }
