@@ -18,9 +18,6 @@ class ChecklistScreen extends StatefulWidget {
 enum _ItemAction { edit, delete }
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
-  /// 最後に選んだカテゴリ。次の追加で最初から選ばれた状態にする。
-  String? _lastCategoryId;
-
   AppStore get _store => widget.store;
 
   @override
@@ -45,19 +42,17 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   }
 
   Future<void> _addItem() async {
-    final categories = _store.categories;
     final result = await showDialog<ItemDialogResult>(
       context: context,
       builder: (context) => ItemDialog(
         title: '持ち物を追加',
         confirmLabel: '追加',
-        categories: categories,
-        initialCategoryId: _lastCategoryId ?? categories.first.id,
+        categories: _store.categories,
+        initialCategoryId: _store.defaultCategoryId,
       ),
     );
     if (result == null) return;
 
-    _lastCategoryId = result.categoryId;
     _store.addItem(result.name, result.categoryId);
   }
 

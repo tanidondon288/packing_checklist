@@ -102,14 +102,22 @@ void main() {
     expect(find.text('衣類'), findsNothing);
   });
 
-  testWidgets('前回選んだカテゴリが最初から選ばれている', (tester) async {
+  testWidgets('追加時は、前回のカテゴリに関係なく「未分類」が選ばれている', (tester) async {
     await startApp(tester);
     await addItem(tester, '財布', category: '貴重品');
 
-    await addItem(tester, '現金');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    final selected = tester
+        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .where((chip) => chip.selected)
+        .map((chip) => (chip.label as Text).data);
+    expect(selected, ['未分類']);
 
-    expectInOrder(tester, ['貴重品', '財布', '現金']);
-    expect(find.text('その他'), findsNothing);
+    await tester.enterText(find.byType(TextField), '現金');
+    await tester.tap(find.text('追加'));
+    await tester.pumpAndSettle();
+    expectInOrder(tester, ['貴重品', '財布', '未分類', '現金']);
   });
 
   testWidgets('名前とカテゴリを編集でき、チェックは保たれる', (tester) async {
@@ -134,7 +142,7 @@ void main() {
     await startApp(tester);
     await addItem(tester, '現金', category: '貴重品');
     await addItem(tester, '着替え', category: '衣類');
-    await addItem(tester, '下着');
+    await addItem(tester, '下着', category: '衣類');
 
     await chooseItemMenu(tester, '現金', '編集');
     await tester.tap(find.widgetWithText(ChoiceChip, '衣類'));
@@ -148,7 +156,7 @@ void main() {
   testWidgets('名前だけ変えたときは、並び順が変わらない', (tester) async {
     await startApp(tester);
     await addItem(tester, '着替え', category: '衣類');
-    await addItem(tester, '下着');
+    await addItem(tester, '下着', category: '衣類');
 
     await chooseItemMenu(tester, '着替え', '編集');
     await tester.enterText(find.byType(TextField), '着替え（2日分）');
@@ -174,7 +182,7 @@ void main() {
   testWidgets('削除した持ち物を元の位置に戻せる', (tester) async {
     await startApp(tester);
     await addItem(tester, '財布', category: '貴重品');
-    await addItem(tester, '現金');
+    await addItem(tester, '現金', category: '貴重品');
 
     await chooseItemMenu(tester, '財布', '削除');
     expect(find.widgetWithText(CheckboxListTile, '財布'), findsNothing);

@@ -13,11 +13,12 @@ void main() {
   group('初期データ', () {
     final data = AppData.initial();
 
-    test('テンプレートと同じ順番でカテゴリを作る', () {
-      expect(
-        data.categories.map((category) => category.name),
-        domesticTemplateItems.keys,
-      );
+    test('テンプレートと同じ順番でカテゴリを作り、最後に「未分類」を置く', () {
+      expect(data.categories.map((category) => category.name), [
+        ...domesticTemplateItems.keys,
+        uncategorizedName,
+      ]);
+      expect(data.defaultCategoryId, data.categories.last.id);
     });
 
     test('空のチェックリストが1つあり、それを表示する', () {
@@ -64,8 +65,9 @@ void main() {
   });
 
   group('食い違ったデータを直す', () {
-    test('存在しないカテゴリの持ち物は先頭のカテゴリに入れる', () {
-      final category = ItemCategory(name: '貴重品');
+    test('存在しないカテゴリの持ち物は「未分類」に入れる', () {
+      final valuables = ItemCategory(name: '貴重品');
+      final uncategorized = ItemCategory(name: uncategorizedName);
       final checklist = Checklist(
         name: 'テスト',
         items: [PackingItem(name: '財布', categoryId: 'deleted')],
@@ -76,27 +78,55 @@ void main() {
       );
 
       final data = AppData(
-        categories: [category],
+        categories: [valuables, uncategorized],
         checklists: [checklist],
         templates: [template],
         currentChecklistId: checklist.id,
+        defaultCategoryId: uncategorized.id,
       );
 
-      expect(data.currentChecklist.items.single.categoryId, category.id);
-      expect(data.templates.single.items.single.categoryId, category.id);
+      expect(data.currentChecklist.items.single.categoryId, uncategorized.id);
+      expect(data.templates.single.items.single.categoryId, uncategorized.id);
     });
 
-    test('カテゴリやチェックリストが空なら1つ作る', () {
+    test('カテゴリやチェックリストが空なら「未分類」とリストを1つ作る', () {
       final data = AppData(
         categories: [],
         checklists: [],
         templates: [],
         currentChecklistId: 'missing',
+        defaultCategoryId: 'missing',
       );
 
-      expect(data.categories, hasLength(1));
+      expect(data.categories.single.name, uncategorizedName);
+      expect(data.defaultCategoryId, data.categories.single.id);
       expect(data.checklists, hasLength(1));
       expect(data.currentChecklist, same(data.checklists.single));
+    });
+
+    test('「未分類」のない古い保存データには、持ち物を残したまま「未分類」を足す', () {
+      final current = AppData.initial();
+      final valuablesId = current.categories.first.id;
+      current.currentChecklist.items.add(
+        PackingItem(name: '財布', categoryId: valuablesId, isChecked: true),
+      );
+      // 1つ前のコミットの保存形式を再現する（defaultCategoryId と「未分類」がない）。
+      final oldJson = current.toJson()
+        ..remove('defaultCategoryId')
+        ..['categories'] = (current.toJson()['categories'] as List)
+            .where((category) => category['name'] != uncategorizedName)
+            .toList();
+
+      final data = AppData.fromJson(
+        jsonDecode(jsonEncode(oldJson)) as Map<String, dynamic>,
+      );
+
+      expect(data.categories.last.name, uncategorizedName);
+      expect(data.defaultCategoryId, data.categories.last.id);
+      final wallet = data.currentChecklist.items.single;
+      expect(wallet.name, '財布');
+      expect(wallet.categoryId, valuablesId);
+      expect(wallet.isChecked, isTrue);
     });
   });
 }

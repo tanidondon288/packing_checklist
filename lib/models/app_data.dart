@@ -3,6 +3,9 @@ import 'checklist.dart';
 import 'item_category.dart';
 import 'packing_template.dart';
 
+/// 持ち物を追加するときに最初から選ばれているカテゴリの、初期の名前。
+const String uncategorizedName = '未分類';
+
 /// アプリが保存するデータ全体。
 class AppData {
   AppData({
@@ -10,13 +13,15 @@ class AppData {
     required this.checklists,
     required this.templates,
     required this.currentChecklistId,
+    required this.defaultCategoryId,
   }) {
     _normalize();
   }
 
   /// 初めて起動したときのデータ。
   ///
-  /// 「国内旅行」テンプレートと、そのカテゴリ、空のチェックリストを1つ用意する。
+  /// 「国内旅行」テンプレートと、そのカテゴリ、「未分類」、
+  /// 空のチェックリストを1つ用意する。
   factory AppData.initial() {
     final categories = <ItemCategory>[];
     final templateItems = <TemplateItem>[];
@@ -27,6 +32,8 @@ class AppData {
         templateItems.add(TemplateItem(name: name, categoryId: category.id));
       }
     }
+    final uncategorized = ItemCategory(name: uncategorizedName);
+    categories.add(uncategorized);
     final checklist = Checklist(name: '持ち物リスト');
 
     return AppData(
@@ -36,6 +43,7 @@ class AppData {
         PackingTemplate(name: domesticTemplateName, items: templateItems),
       ],
       currentChecklistId: checklist.id,
+      defaultCategoryId: uncategorized.id,
     );
   }
 
@@ -52,6 +60,8 @@ class AppData {
       checklists: parseList('checklists', Checklist.fromJson),
       templates: parseList('templates', PackingTemplate.fromJson),
       currentChecklistId: json['currentChecklistId'] as String,
+      // この項目がない古い保存データでは、_normalize が「未分類」を作る。
+      defaultCategoryId: json['defaultCategoryId'] as String? ?? '',
     );
   }
 
@@ -60,6 +70,10 @@ class AppData {
   final List<Checklist> checklists;
   final List<PackingTemplate> templates;
   String currentChecklistId;
+
+  /// 「未分類」カテゴリのID。持ち物の追加時に最初から選ばれ、
+  /// 存在しないカテゴリを指す持ち物の移し先にもなる。名前を変えても役割は変わらない。
+  String defaultCategoryId;
 
   /// 今表示しているチェックリスト。
   Checklist get currentChecklist =>
@@ -70,12 +84,15 @@ class AppData {
     'checklists': checklists.map((checklist) => checklist.toJson()).toList(),
     'templates': templates.map((template) => template.toJson()).toList(),
     'currentChecklistId': currentChecklistId,
+    'defaultCategoryId': defaultCategoryId,
   };
 
   /// データの食い違いを直し、画面が必ず表示できる状態にする。
   void _normalize() {
-    if (categories.isEmpty) {
-      categories.add(ItemCategory(name: 'その他'));
+    if (!categories.any((category) => category.id == defaultCategoryId)) {
+      final uncategorized = ItemCategory(name: uncategorizedName);
+      categories.add(uncategorized);
+      defaultCategoryId = uncategorized.id;
     }
     if (checklists.isEmpty) {
       checklists.add(Checklist(name: '持ち物リスト'));
@@ -84,9 +101,9 @@ class AppData {
       currentChecklistId = checklists.first.id;
     }
 
-    // 存在しないカテゴリを指す持ち物は、先頭のカテゴリに入れる。
+    // 存在しないカテゴリを指す持ち物は、「未分類」に入れる。
     final categoryIds = categories.map((category) => category.id).toSet();
-    final fallbackId = categories.first.id;
+    final fallbackId = defaultCategoryId;
     for (final checklist in checklists) {
       for (final item in checklist.items) {
         if (!categoryIds.contains(item.categoryId)) {

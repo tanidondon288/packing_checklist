@@ -25,6 +25,9 @@ class AppStore extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   List<ItemCategory> get categories => _data.categories;
+
+  /// 「未分類」カテゴリのID。持ち物の追加時に最初から選ばれる。
+  String get defaultCategoryId => _data.defaultCategoryId;
   List<PackingTemplate> get templates => _data.templates;
   Checklist get currentChecklist => _data.currentChecklist;
 
