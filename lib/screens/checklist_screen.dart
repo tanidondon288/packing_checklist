@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../data/domestic_template.dart';
 import '../data/item_storage.dart';
 import '../models/packing_item.dart';
 
@@ -126,6 +127,51 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _saveItems();
   }
 
+  Future<void> _addFromTemplate() async {
+    // 同じ名前の持ち物がすでにあれば、追加しない。
+    final existingNames = _items.map((item) => item.name).toSet();
+    final newNames = domesticTemplateNames
+        .where((name) => !existingNames.contains(name))
+        .toList();
+
+    if (newNames.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('テンプレートの持ち物はすべて追加済みです')));
+      return;
+    }
+
+    final skippedCount = domesticTemplateNames.length - newNames.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('国内旅行テンプレート'),
+        scrollable: true,
+        content: Text(
+          '次の ${newNames.length} 個を追加します。\n'
+          '${skippedCount > 0 ? '（すでにある $skippedCount 個は追加しません）\n' : ''}'
+          '\n${newNames.join('、')}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('追加する'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _items.addAll(newNames.map((name) => PackingItem(name: name)));
+    });
+    _saveItems();
+  }
+
   @override
   Widget build(BuildContext context) {
     final checkedCount = _items.where((item) => item.isChecked).length;
@@ -135,6 +181,10 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         title: const Text('持ち物チェック'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
+          TextButton(
+            onPressed: _isLoading ? null : _addFromTemplate,
+            child: const Text('テンプレート'),
+          ),
           TextButton(
             onPressed: checkedCount == 0
                 ? null
@@ -162,7 +212,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            '持ち物はまだありません。\n＋ボタンで追加してください。',
+            '持ち物はまだありません。\n＋ボタン、または右上の「テンプレート」から追加してください。',
             textAlign: TextAlign.center,
           ),
         ),

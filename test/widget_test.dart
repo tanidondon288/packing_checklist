@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:packing_checklist/data/domestic_template.dart';
 import 'package:packing_checklist/main.dart';
 
 /// アプリを起動し、保存データの読み込み完了まで待つ。
@@ -85,6 +86,77 @@ void main() {
     await tester.tap(find.text('解除する'));
     await tester.pumpAndSettle();
     expect(find.text('0 / 1 個 完了'), findsOneWidget);
+  });
+
+  group('国内旅行テンプレート', () {
+    final templateCount = domesticTemplateNames.length;
+
+    Future<void> openTemplate(WidgetTester tester) async {
+      await tester.tap(find.text('テンプレート'));
+      await tester.pumpAndSettle();
+    }
+
+    test('テンプレートに同じ名前が重複していない', () {
+      expect(domesticTemplateNames.toSet().length, templateCount);
+    });
+
+    testWidgets('確認してから一括で追加する', (tester) async {
+      await startApp(tester);
+
+      await openTemplate(tester);
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 / $templateCount 個 完了'), findsOneWidget);
+    });
+
+    testWidgets('キャンセルすると何も追加しない', (tester) async {
+      await startApp(tester);
+
+      await openTemplate(tester);
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CheckboxListTile), findsNothing);
+    });
+
+    testWidgets('同じ名前は追加せず、既存のチェックも保つ', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+      await tester.tap(find.text('財布'));
+      await tester.pump();
+
+      await openTemplate(tester);
+      expect(find.textContaining('すでにある 1 個は追加しません'), findsOneWidget);
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / $templateCount 個 完了'), findsOneWidget);
+    });
+
+    testWidgets('すべて追加済みなら確認を出さずに知らせる', (tester) async {
+      await startApp(tester);
+      await openTemplate(tester);
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+
+      await openTemplate(tester);
+
+      expect(find.text('テンプレートの持ち物はすべて追加済みです'), findsOneWidget);
+      expect(find.text('追加する'), findsNothing);
+    });
+
+    testWidgets('一括追加した内容も再起動後に残る', (tester) async {
+      await startApp(tester);
+      await openTemplate(tester);
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox());
+      await startApp(tester);
+
+      expect(find.text('0 / $templateCount 個 完了'), findsOneWidget);
+    });
   });
 
   testWidgets('再起動しても追加とチェックの状態が残る', (tester) async {
