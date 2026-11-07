@@ -72,6 +72,26 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _store.updateItem(item, name: result.name, categoryId: result.categoryId);
   }
 
+  void _setChecked(PackingItem item, bool isChecked) {
+    _store.setChecked(item, isChecked);
+
+    // 未チェックのみの表示では、チェックした持ち物がすぐ消える。押し間違いに備えて戻せるようにする。
+    if (isChecked && _store.showUncheckedOnly) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('「${item.name}」をチェックしました'),
+            persist: false,
+            action: SnackBarAction(
+              label: '元に戻す',
+              onPressed: () => _store.setChecked(item, false),
+            ),
+          ),
+        );
+    }
+  }
+
   void _deleteItem(PackingItem item) {
     final index = _store.deleteItem(item);
 
@@ -218,43 +238,72 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       );
     }
 
+    final visibleItems = _store.showUncheckedOnly
+        ? items.where((item) => !item.isChecked).toList()
+        : items;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text('$checkedCount / ${items.length} 個 完了'),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            children: [
+              Expanded(child: Text('$checkedCount / ${items.length} 個 完了')),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('すべて')),
+                  ButtonSegment(value: true, label: Text('未チェック')),
+                ],
+                selected: {_store.showUncheckedOnly},
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                onSelectionChanged: (selection) =>
+                    _store.setShowUncheckedOnly(selection.first),
+              ),
+            ],
+          ),
         ),
         Expanded(
-          child: ListView(
-            // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
-            padding: const EdgeInsets.only(bottom: 88),
-            children: _buildGroupedTiles(items),
-          ),
+          child: visibleItems.isEmpty
+              ? const Center(child: Text('未チェックのものはありません'))
+              : ListView(
+                  // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: _buildGroupedTiles(visibleItems, items),
+                ),
         ),
       ],
     );
   }
 
   /// カテゴリの順に、見出しとそのカテゴリの持ち物を並べる。
-  /// 持ち物が1つもないカテゴリは表示しない。
-  List<Widget> _buildGroupedTiles(List<PackingItem> items) {
+  ///
+  /// [visibleItems] のうち表示する持ち物がないカテゴリは、見出しごと表示しない。
+  /// 見出しの完了数は、隠した持ち物も含めた [allItems] で数える。
+  List<Widget> _buildGroupedTiles(
+    List<PackingItem> visibleItems,
+    List<PackingItem> allItems,
+  ) {
     final tiles = <Widget>[];
     for (final category in _store.categories) {
-      final itemsInCategory = items
+      final visibleInCategory = visibleItems
           .where((item) => item.categoryId == category.id)
           .toList();
-      if (itemsInCategory.isEmpty) continue;
+      if (visibleInCategory.isEmpty) continue;
 
+      final allInCategory = allItems.where(
+        (item) => item.categoryId == category.id,
+      );
       tiles.add(
         _CategoryHeader(
           key: ValueKey('header-${category.id}'),
           name: category.name,
-          checkedCount: itemsInCategory.where((item) => item.isChecked).length,
-          totalCount: itemsInCategory.length,
+          checkedCount: allInCategory.where((item) => item.isChecked).length,
+          totalCount: allInCategory.length,
         ),
       );
-      tiles.addAll(itemsInCategory.map(_buildItemTile));
+      tiles.addAll(visibleInCategory.map(_buildItemTile));
     }
     return tiles;
   }
@@ -265,7 +314,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       title: Text(item.name),
       value: item.isChecked,
       controlAffinity: ListTileControlAffinity.leading,
-      onChanged: (value) => _store.setChecked(item, value ?? false),
+      onChanged: (value) => _setChecked(item, value ?? false),
       secondary: PopupMenuButton<_ItemAction>(
         tooltip: 'メニュー',
         icon: const Icon(Icons.more_vert),

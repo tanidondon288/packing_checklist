@@ -211,6 +211,69 @@ void main() {
     expect(find.text('0 / 1 個 完了'), findsOneWidget);
   });
 
+  group('表示の切り替え', () {
+    Future<void> showUncheckedOnly(WidgetTester tester) async {
+      await tester.tap(find.text('未チェック'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('未チェックのみにすると、チェック済みと空のカテゴリを隠す', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+      await addItem(tester, 'タオル', category: '洗面用具');
+      await addItem(tester, '歯ブラシ', category: '洗面用具');
+      await tester.tap(find.text('財布'));
+      await tester.tap(find.text('タオル'));
+      await tester.pump();
+
+      await showUncheckedOnly(tester);
+
+      expect(find.text('財布'), findsNothing);
+      expect(find.text('タオル'), findsNothing);
+      expect(find.text('歯ブラシ'), findsOneWidget);
+      // 隠した持ち物しかないカテゴリは、見出しも出さない。
+      expect(find.text('貴重品'), findsNothing);
+      // 完了数は、隠した持ち物も含めて数える。
+      expect(find.text('2 / 3 個 完了'), findsOneWidget);
+      expect(find.text('1 / 2'), findsOneWidget);
+
+      await tester.tap(find.text('すべて'));
+      await tester.pumpAndSettle();
+      expect(find.text('財布'), findsOneWidget);
+      expect(find.text('タオル'), findsOneWidget);
+    });
+
+    testWidgets('未チェックのみでチェックすると消え、元に戻せる', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+      await showUncheckedOnly(tester);
+
+      await tester.tap(find.text('財布'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, '財布'), findsNothing);
+      expect(find.text('未チェックのものはありません'), findsOneWidget);
+
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, '財布'), findsOneWidget);
+      expect(find.text('0 / 1 個 完了'), findsOneWidget);
+    });
+
+    testWidgets('表示の切り替えは再起動後も残る', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+      await tester.tap(find.text('財布'));
+      await tester.pump();
+      await showUncheckedOnly(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      await startApp(tester);
+
+      expect(find.widgetWithText(CheckboxListTile, '財布'), findsNothing);
+      expect(find.text('1 / 1 個 完了'), findsOneWidget);
+    });
+  });
+
   group('国内旅行テンプレート', () {
     final templateCount = domesticTemplateItems.values.fold<int>(
       0,

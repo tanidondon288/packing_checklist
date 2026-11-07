@@ -14,6 +14,7 @@ class AppData {
     required this.templates,
     required this.currentChecklistId,
     required this.defaultCategoryId,
+    this.showUncheckedOnly = false,
   }) {
     _normalize();
   }
@@ -62,6 +63,7 @@ class AppData {
       currentChecklistId: json['currentChecklistId'] as String,
       // この項目がない古い保存データでは、_normalize が「未分類」を作る。
       defaultCategoryId: json['defaultCategoryId'] as String? ?? '',
+      showUncheckedOnly: json['showUncheckedOnly'] as bool? ?? false,
     );
   }
 
@@ -75,6 +77,9 @@ class AppData {
   /// 存在しないカテゴリを指す持ち物の移し先にもなる。名前を変えても役割は変わらない。
   String defaultCategoryId;
 
+  /// true のとき、チェックリストでは未チェックの持ち物だけを表示する。
+  bool showUncheckedOnly;
+
   /// 今表示しているチェックリスト。
   Checklist get currentChecklist =>
       checklists.firstWhere((checklist) => checklist.id == currentChecklistId);
@@ -85,6 +90,7 @@ class AppData {
     'templates': templates.map((template) => template.toJson()).toList(),
     'currentChecklistId': currentChecklistId,
     'defaultCategoryId': defaultCategoryId,
+    'showUncheckedOnly': showUncheckedOnly,
   };
 
   /// データの食い違いを直し、画面が必ず表示できる状態にする。
