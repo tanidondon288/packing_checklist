@@ -1,7 +1,8 @@
+import 'categorized_item.dart';
 import 'id.dart';
 
 /// テンプレートに入っている持ち物1件。チェック状態は持たない。
-class TemplateItem {
+class TemplateItem implements CategorizedItem {
   TemplateItem({required this.name, required this.categoryId})
     : id = generateId();
 
@@ -10,8 +11,11 @@ class TemplateItem {
       name = json['name'] as String,
       categoryId = json['categoryId'] as String;
 
+  @override
   final String id;
+  @override
   String name;
+  @override
   String categoryId;
 
   Map<String, dynamic> toJson() => {

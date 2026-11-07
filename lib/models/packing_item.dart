@@ -1,7 +1,8 @@
+import 'categorized_item.dart';
 import 'id.dart';
 
 /// チェックリストの持ち物1件。
-class PackingItem {
+class PackingItem implements CategorizedItem {
   PackingItem({
     required this.name,
     required this.categoryId,
@@ -15,8 +16,11 @@ class PackingItem {
       categoryId = json['categoryId'] as String,
       isChecked = json['isChecked'] as bool;
 
+  @override
   final String id;
+  @override
   String name;
+  @override
   String categoryId;
   bool isChecked;
 
