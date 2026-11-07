@@ -1,17 +1,26 @@
-# packing_checklist
+# 持ち物チェック
 
-A new Flutter project.
+旅行の持ち物を管理するチェックリストです。iPhone の Safari で使う想定の Flutter Web アプリです。
 
-## Getting Started
+## できること
 
-This project is a starting point for a Flutter application.
+- 持ち物の追加、削除（削除は元に戻せます）、チェック
+- チェックの一括解除
+- 国内旅行テンプレートからの一括追加
 
-A few resources to get you started if this is your first Flutter project:
+ログインは不要です。データは使っているブラウザの中にだけ保存され、サーバーには送られません。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## 開発
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+PC の Chrome で起動します。ポート番号を固定すると、起動し直してもデータが残ります。
+
+```bash
+flutter run -d chrome --web-port=5000
+```
+
+テストと静的解析を実行します。
+
+```bash
+flutter test
+flutter analyze
+```
