@@ -5,8 +5,10 @@ import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
 import '../widgets/grouped_item_list.dart';
+import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
+import '../widgets/selection_mode.dart';
 import 'categories_screen.dart';
 import 'templates_screen.dart';
 
@@ -20,39 +22,32 @@ class ChecklistScreen extends StatefulWidget {
   State<ChecklistScreen> createState() => _ChecklistScreenState();
 }
 
-/// 持ち物とチェックリストの「⋮」メニューの選択肢。
-enum _MenuAction { edit, rename, delete }
+/// メニュー内のチェックリスト名の「⋮」の選択肢。
+enum _MenuAction { rename, delete }
 
 /// 画面右上の「⋮」メニューの選択肢。
-enum _ScreenAction { addFromTemplate, uncheckAll }
-
-/// 「すべて」「未チェック」の表示を切り替えるボタン。選ばれている方を塗りつぶして表示する。
-class _ViewToggleButton extends StatelessWidget {
-  const _ViewToggleButton({
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    const style = ButtonStyle(
-      visualDensity: VisualDensity.compact,
-      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
-    );
-    final child = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
-    return selected
-        ? FilledButton.tonal(onPressed: onPressed, style: style, child: child)
-        : OutlinedButton(onPressed: onPressed, style: style, child: child);
-  }
-}
+enum _ScreenAction { addFromTemplate, select, checkAll, uncheckAll, deleteAll }
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
   AppStore get _store => widget.store;
+
+  /// 「未チェック」の表示中にチェックした持ち物のID。
+  ///
+  /// すぐには隠さず、取り消し線を付けて表示したままにする。表示を切り替えたとき、
+  /// 別のチェックリストに切り替えたとき、アプリを開き直したときに空にする（＝隠れる）。
+  final Set<String> _checkedWhileFiltered = {};
+
+  /// 選択モード中なら true。削除やカテゴリ変更をする持ち物を選ぶ。
+  bool _isSelecting = false;
+
+  /// 選択モードで選んだ持ち物のID。
+  final Set<String> _selectedIds = {};
+
+  /// 「すべて」と「未チェック」の表示を切り替える。
+  void _toggleView() {
+    _checkedWhileFiltered.clear();
+    _store.setShowUncheckedOnly(!_store.showUncheckedOnly);
+  }
 
   @override
   void initState() {
@@ -98,49 +93,69 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _store.addItem(result.name, result.categoryId);
   }
 
-  Future<void> _editItem(PackingItem item) async {
-    final result = await showDialog<ItemDialogResult>(
-      context: context,
-      builder: (context) => ItemDialog(
-        title: '持ち物を編集',
-        confirmLabel: '保存',
-        categories: _store.categories,
-        initialCategoryId: item.categoryId,
-        initialName: item.name,
-      ),
-    );
-    if (result == null) return;
-
-    _store.updateItem(item, name: result.name, categoryId: result.categoryId);
-  }
-
   void _setChecked(PackingItem item, bool isChecked) {
-    _store.setChecked(item, isChecked);
-
-    // 未チェックのみの表示では、チェックした持ち物がすぐ消える。押し間違いに備えて戻せるようにする。
+    // 「未チェック」の表示中にチェックしても、その場では隠さない。
     if (isChecked && _store.showUncheckedOnly) {
-      _showMessage(
-        '「${item.name}」をチェックしました',
-        action: SnackBarAction(
-          label: '元に戻す',
-          onPressed: () => _store.setChecked(item, false),
-        ),
-      );
+      _checkedWhileFiltered.add(item.id);
     }
+    _store.setChecked(item, isChecked);
   }
 
-  void _deleteItem(PackingItem item) {
-    final checklist = _store.currentChecklist;
-    final index = _store.deleteItem(item);
+  // ---------- 選択モード ----------
 
-    _showMessage(
-      '「${item.name}」を削除しました',
-      action: SnackBarAction(
-        label: '元に戻す',
-        // 削除後に別のリストへ切り替えていても、削除した元のリストに戻す。
-        onPressed: () => _store.restoreItem(item, index, checklist: checklist),
-      ),
+  void _startSelecting() {
+    setState(() {
+      _isSelecting = true;
+      _selectedIds.clear();
+    });
+  }
+
+  void _stopSelecting() {
+    setState(() {
+      _isSelecting = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelected(PackingItem item, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedIds.add(item.id);
+      } else {
+        _selectedIds.remove(item.id);
+      }
+    });
+  }
+
+  List<PackingItem> get _selectedItems => _store.currentChecklist.items
+      .where((item) => _selectedIds.contains(item.id))
+      .toList();
+
+  Future<void> _deleteSelected() async {
+    final selected = _selectedItems;
+    final confirmed = await confirmAction(
+      context,
+      title: '持ち物の削除',
+      message: '選んだ ${selected.length} 個の持ち物を削除します。元に戻せません。よろしいですか？',
+      confirmLabel: '削除する',
     );
+    if (!confirmed) return;
+
+    _store.deleteItems(selected);
+    _stopSelecting();
+  }
+
+  Future<void> _changeSelectedCategory() async {
+    final selected = _selectedItems;
+    final category = await pickCategory(
+      context,
+      _store.categories,
+      title: '${selected.length} 個のカテゴリを変更',
+    );
+    if (category == null) return;
+
+    _store.changeItemsCategory(selected, category.id);
+    _stopSelecting();
   }
 
   Future<void> _uncheckAll(int checkedCount) async {
@@ -153,6 +168,42 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (!confirmed) return;
 
     _store.uncheckAll();
+  }
+
+  Future<void> _checkAll(int uncheckedCount) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'チェックを一括で付ける',
+      message: '未チェックの $uncheckedCount 個にチェックを付けます。よろしいですか？',
+      confirmLabel: 'チェックする',
+    );
+    if (!confirmed) return;
+
+    // 「未チェック」の表示中でも、1件ずつチェックしたときと同じく、すぐには隠さない。
+    if (_store.showUncheckedOnly) {
+      _checkedWhileFiltered.addAll(
+        _store.currentChecklist.items
+            .where((item) => !item.isChecked)
+            .map((item) => item.id),
+      );
+    }
+    _store.checkAll();
+  }
+
+  Future<void> _deleteAllItems(int itemCount) async {
+    final checklist = _store.currentChecklist;
+    final confirmed = await confirmAction(
+      context,
+      title: 'すべての持ち物を削除',
+      message:
+          '「${checklist.name}」の持ち物 $itemCount 個をすべて削除します。'
+          '元に戻せません。よろしいですか？',
+      confirmLabel: '削除する',
+    );
+    if (!confirmed) return;
+
+    _checkedWhileFiltered.clear();
+    _store.deleteAllItems();
   }
 
   // ---------- テンプレートから追加 ----------
@@ -235,6 +286,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   void _selectChecklist(Checklist checklist) {
     _closeDrawer();
+    _checkedWhileFiltered.clear();
     _store.selectChecklist(checklist);
   }
 
@@ -247,6 +299,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (name == null) return;
 
+    _checkedWhileFiltered.clear();
     _store.addChecklist(name);
   }
 
@@ -277,6 +330,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (!confirmed) return;
 
+    _checkedWhileFiltered.clear();
     _store.deleteChecklist(checklist);
   }
 
@@ -314,8 +368,6 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                         _renameChecklist(checklist);
                       case _MenuAction.delete:
                         _deleteChecklist(checklist);
-                      case _MenuAction.edit:
-                        break;
                     }
                   },
                   itemBuilder: (context) => [
@@ -368,6 +420,10 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             : _store.currentChecklist.items;
         final checkedCount = items.where((item) => item.isChecked).length;
 
+        if (_isSelecting && !isLoading) {
+          return _buildSelectingScaffold(items, checkedCount);
+        }
+
         return Scaffold(
           appBar: AppBar(
             title: Text(isLoading ? '持ち物チェック' : _store.currentChecklist.name),
@@ -381,8 +437,14 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     switch (action) {
                       case _ScreenAction.addFromTemplate:
                         _addFromTemplate();
+                      case _ScreenAction.select:
+                        _startSelecting();
+                      case _ScreenAction.checkAll:
+                        _checkAll(items.length - checkedCount);
                       case _ScreenAction.uncheckAll:
                         _uncheckAll(checkedCount);
+                      case _ScreenAction.deleteAll:
+                        _deleteAllItems(items.length);
                     }
                   },
                   itemBuilder: (context) => [
@@ -391,9 +453,24 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                       child: Text('テンプレートから追加'),
                     ),
                     PopupMenuItem(
+                      value: _ScreenAction.select,
+                      enabled: items.isNotEmpty,
+                      child: const Text('選択（削除・カテゴリ変更）'),
+                    ),
+                    PopupMenuItem(
+                      value: _ScreenAction.checkAll,
+                      enabled: checkedCount < items.length,
+                      child: const Text('チェックを一括で付ける'),
+                    ),
+                    PopupMenuItem(
                       value: _ScreenAction.uncheckAll,
                       enabled: checkedCount > 0,
                       child: const Text('チェックを一括解除'),
+                    ),
+                    PopupMenuItem(
+                      value: _ScreenAction.deleteAll,
+                      enabled: items.isNotEmpty,
+                      child: const Text('すべての持ち物を削除'),
                     ),
                   ],
                 ),
@@ -415,6 +492,56 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
   }
 
+  /// 選択モードの画面。上に件数と「すべて選択」、下に「カテゴリを変更」「削除」を出す。
+  Widget _buildSelectingScaffold(List<PackingItem> items, int checkedCount) {
+    final visibleItems = _visibleItems(items);
+    final hasSelection = _selectedIds.isNotEmpty;
+    return PopScope(
+      // 戻る操作では、画面を閉じずに選択モードを終える。
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stopSelecting();
+      },
+      child: Scaffold(
+        appBar: selectionAppBar(
+          context,
+          selectedCount: _selectedIds.length,
+          selectableCount: visibleItems.length,
+          onClose: _stopSelecting,
+          onSelectAll: () => setState(() {
+            _selectedIds.addAll(visibleItems.map((item) => item.id));
+          }),
+          onClearAll: () => setState(_selectedIds.clear),
+        ),
+        body: _buildBody(items, checkedCount),
+        bottomNavigationBar: selectionBottomBar(
+          actions: [
+            OutlinedButton(
+              onPressed: hasSelection ? _changeSelectedCategory : null,
+              child: const Text('カテゴリを変更'),
+            ),
+            selectionDeleteButton(
+              context,
+              enabled: hasSelection,
+              onPressed: _deleteSelected,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 表示する持ち物。「未チェック」の表示では、チェック済みを隠す。
+  /// ただし、表示中にチェックしたものは残す。
+  List<PackingItem> _visibleItems(List<PackingItem> items) {
+    if (!_store.showUncheckedOnly) return items;
+    return items
+        .where(
+          (item) => !item.isChecked || _checkedWhileFiltered.contains(item.id),
+        )
+        .toList();
+  }
+
   Widget _buildBody(List<PackingItem> items, int checkedCount) {
     if (items.isEmpty) {
       return const Center(
@@ -429,9 +556,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       );
     }
 
-    final visibleItems = _store.showUncheckedOnly
-        ? items.where((item) => !item.isChecked).toList()
-        : items;
+    final visibleItems = _visibleItems(items);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,26 +567,25 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           // 日本語フォントの読み込み前に測った狭い幅のままになり、文字が切れるため。
           child: Row(
             children: [
+              Expanded(child: Text('$checkedCount / ${items.length} 個 完了')),
+              const SizedBox(width: 8),
+              // 押すたびに「すべて」と「未チェック」を切り替える。ボタンには今の表示を出す。
               Expanded(
-                flex: 4,
-                child: Text('$checkedCount / ${items.length} 個 完了'),
-              ),
-              for (final (uncheckedOnly, label) in const [
-                (false, 'すべて'),
-                (true, '未チェック'),
-              ])
-                Expanded(
-                  flex: 3,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: _ViewToggleButton(
-                      label: label,
-                      selected: _store.showUncheckedOnly == uncheckedOnly,
-                      onPressed: () =>
-                          _store.setShowUncheckedOnly(uncheckedOnly),
+                child: OutlinedButton(
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 4),
                     ),
                   ),
+                  onPressed: _toggleView,
+                  child: Text(
+                    _store.showUncheckedOnly ? '未チェック' : 'すべて',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+              ),
             ],
           ),
         ),
@@ -471,6 +595,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               : GroupedItemList<PackingItem>(
                   categories: _store.categories,
                   items: visibleItems,
+                  reorderable: !_isSelecting,
                   // 見出しの完了数は、隠した持ち物も含めて数える。
                   headerTrailing: (category) {
                     final inCategory = items.where(
@@ -479,7 +604,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     final checked = inCategory.where((item) => item.isChecked);
                     return '${checked.length} / ${inCategory.length}';
                   },
-                  onReorder: _store.reorderItems,
+                  onMove: (item, to) => _store.moveItem(
+                    item,
+                    to.categoryId,
+                    after: to.after,
+                    before: to.before,
+                  ),
                   itemBuilder: _buildItemTile,
                 ),
         ),
@@ -487,39 +617,44 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
   }
 
-  Widget _buildItemTile(
-    BuildContext context,
-    PackingItem item,
-    Widget dragHandle,
-  ) {
-    return CheckboxListTile(
-      title: Text(item.name),
-      value: item.isChecked,
-      controlAffinity: ListTileControlAffinity.leading,
-      onChanged: (value) => _setChecked(item, value ?? false),
-      secondary: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopupMenuButton<_MenuAction>(
-            tooltip: 'メニュー',
-            icon: const Icon(Icons.more_vert),
-            onSelected: (action) {
-              switch (action) {
-                case _MenuAction.edit:
-                  _editItem(item);
-                case _MenuAction.delete:
-                  _deleteItem(item);
-                case _MenuAction.rename:
-                  break;
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: _MenuAction.edit, child: Text('編集')),
-              PopupMenuItem(value: _MenuAction.delete, child: Text('削除')),
-            ],
-          ),
-          dragHandle,
-        ],
+  Widget _buildItemTile(BuildContext context, PackingItem item) {
+    // チェック済みは取り消し線を引き、文字を薄くする。
+    final nameStyle = item.isChecked
+        ? TextStyle(
+            decoration: TextDecoration.lineThrough,
+            color: Theme.of(context).colorScheme.outline,
+          )
+        : null;
+
+    if (_isSelecting) {
+      // 選択モードでは、行のどこをタップしても選択が切り替わる。荷物のチェックボックスは隠す。
+      final selected = _selectedIds.contains(item.id);
+      return ListTile(
+        contentPadding: const EdgeInsets.only(left: 4),
+        leading: SelectionCheckbox(
+          selected: selected,
+          onChanged: (value) => _toggleSelected(item, value),
+        ),
+        title: Text(item.name, style: nameStyle),
+        onTap: () => _toggleSelected(item, !selected),
+      );
+    }
+
+    // 名前をタップすると、名前とカテゴリを編集できる。チェックはチェックボックスで切り替える。
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 4, right: 16),
+      leading: Checkbox(
+        value: item.isChecked,
+        onChanged: (value) => _setChecked(item, value ?? false),
+      ),
+      title: InlineNameEditor(
+        name: item.name,
+        style: nameStyle,
+        onChanged: (name) => _store.renameItem(item, name),
+        categories: _store.categories,
+        categoryId: item.categoryId,
+        onCategoryChanged: (categoryId) =>
+            _store.updateItem(item, name: item.name, categoryId: categoryId),
       ),
     );
   }

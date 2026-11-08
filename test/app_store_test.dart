@@ -137,22 +137,80 @@ void main() {
     });
   });
 
-  group('持ち物の並び替え', () {
-    test('同じカテゴリの中だけで並びが変わる', () async {
+  group('一括操作', () {
+    test('すべてにチェックを付けられる', () async {
+      final store = await loadedStore();
+      store.addItem('財布', store.defaultCategoryId);
+      store.addItem('現金', store.defaultCategoryId);
+
+      store.checkAll();
+
+      expect(
+        store.currentChecklist.items.every((item) => item.isChecked),
+        isTrue,
+      );
+    });
+
+    test('全削除は表示中のリストだけを空にし、ほかのリストとテンプレートは残す', () async {
+      final store = await loadedStore();
+      final first = store.currentChecklist;
+      store.addItem('財布', store.defaultCategoryId);
+      final trip = store.addChecklist('出張');
+      store.addItem('名刺', store.defaultCategoryId);
+      final templateCount = store.templates.single.items.length;
+
+      store.deleteAllItems();
+
+      expect(trip.items, isEmpty);
+      expect(store.checklists, [first, trip]);
+      expect(first.items.map((item) => item.name), ['財布']);
+      expect(store.templates.single.items, hasLength(templateCount));
+    });
+  });
+
+  group('持ち物の移動', () {
+    test('同じカテゴリの中で、指定した持ち物の前へ動かせる', () async {
       final store = await loadedStore();
       final valuables = categoryNamed(store, '貴重品').id;
       final clothes = categoryNamed(store, '衣類').id;
       store.addItem('財布', valuables);
       store.addItem('着替え', clothes);
       store.addItem('現金', valuables);
-      final inValuables = store.currentChecklist.items
-          .where((item) => item.categoryId == valuables)
-          .toList();
+      final items = store.currentChecklist.items;
 
       // 現金を財布の上へ。
-      store.reorderItems(inValuables, 1, 0);
+      store.moveItem(items[2], valuables, before: items[0]);
 
-      expect(itemNames(store), ['現金', '着替え', '財布']);
+      expect(itemNames(store), ['現金', '財布', '着替え']);
+    });
+
+    test('別のカテゴリへ動かすと、カテゴリも変わる', () async {
+      final store = await loadedStore();
+      final valuables = categoryNamed(store, '貴重品').id;
+      final clothes = categoryNamed(store, '衣類').id;
+      store.addItem('現金', valuables);
+      store.addItem('着替え', clothes);
+      store.addItem('下着', clothes);
+      final [cash, change, underwear] = List.of(store.currentChecklist.items);
+
+      // 現金を衣類の2番目（着替えの後ろ、下着の前）へ。
+      store.moveItem(cash, clothes, after: change, before: underwear);
+
+      expect(cash.categoryId, clothes);
+      expect(itemNames(store), ['着替え', '現金', '下着']);
+    });
+
+    test('前後の持ち物がなければ（移動先に表示中の持ち物がなければ）最後に入れる', () async {
+      final store = await loadedStore();
+      final valuables = categoryNamed(store, '貴重品').id;
+      final clothes = categoryNamed(store, '衣類').id;
+      store.addItem('現金', valuables);
+      store.addItem('財布', valuables);
+
+      store.moveItem(store.currentChecklist.items.first, clothes);
+
+      expect(itemNames(store), ['財布', '現金']);
+      expect(store.currentChecklist.items.last.categoryId, clothes);
     });
   });
 
@@ -165,13 +223,28 @@ void main() {
       store.renameTemplate(template, '海外出張');
       store.addTemplateItem(template, 'パスポート', misc);
       store.addTemplateItem(template, '変換プラグ', misc);
-      store.reorderTemplateItems(template, List.of(template.items), 1, 0);
+      store.moveTemplateItem(
+        template,
+        template.items[1],
+        misc,
+        before: template.items[0],
+      );
 
       expect(template.name, '海外出張');
       expect(template.items.map((item) => item.name), ['変換プラグ', 'パスポート']);
 
       store.deleteTemplate(template);
       expect(store.templates, isNot(contains(template)));
+    });
+
+    test('テンプレートを並び替えられる', () async {
+      final store = await loadedStore();
+      final domestic = store.templates.single;
+      final overseas = store.addTemplate('海外旅行');
+
+      store.reorderTemplates(1, 0);
+
+      expect(store.templates, [overseas, domestic]);
     });
 
     test('持ち物を削除して元に戻せる', () async {

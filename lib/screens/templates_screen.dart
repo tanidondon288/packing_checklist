@@ -2,25 +2,44 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/packing_template.dart';
+import '../widgets/grouped_item_list.dart';
+import '../widgets/inline_name_editor.dart';
 import '../widgets/name_dialog.dart';
+import '../widgets/selection_mode.dart';
 import 'template_edit_screen.dart';
 
-/// テンプレートの一覧画面。作成、名前変更、削除をし、タップで中身の編集画面を開く。
-class TemplatesScreen extends StatelessWidget {
+/// テンプレートの一覧画面。
+///
+/// 名前のタップで名前を変更し、それ以外の場所か「＞」で中身の編集画面を開く。
+/// 長押しで並び替え、右上の「⋮」→「選択」で削除する。
+class TemplatesScreen extends StatefulWidget {
   const TemplatesScreen({super.key, required this.store});
 
   final AppStore store;
 
-  void _openTemplate(BuildContext context, PackingTemplate template) {
+  @override
+  State<TemplatesScreen> createState() => _TemplatesScreenState();
+}
+
+class _TemplatesScreenState extends State<TemplatesScreen> {
+  AppStore get _store => widget.store;
+
+  /// 選択モード中なら true。
+  bool _isSelecting = false;
+
+  /// 選択モードで選んだテンプレートのID。
+  final Set<String> _selectedIds = {};
+
+  void _openTemplate(PackingTemplate template) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) =>
-            TemplateEditScreen(store: store, template: template),
+            TemplateEditScreen(store: _store, template: template),
       ),
     );
   }
 
-  Future<void> _addTemplate(BuildContext context) async {
+  Future<void> _addTemplate() async {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => const NameDialog(
@@ -29,105 +48,195 @@ class TemplatesScreen extends StatelessWidget {
         label: 'テンプレート名',
       ),
     );
-    if (name == null || !context.mounted) return;
+    if (name == null || !mounted) return;
 
-    final template = store.addTemplate(name);
-    _openTemplate(context, template);
+    final template = _store.addTemplate(name);
+    _openTemplate(template);
   }
 
-  Future<void> _renameTemplate(
-    BuildContext context,
-    PackingTemplate template,
-  ) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => NameDialog(
-        title: 'テンプレートの名前を変更',
-        confirmLabel: '保存',
-        label: 'テンプレート名',
-        initialName: template.name,
-      ),
-    );
-    if (name == null) return;
+  // ---------- 選択モード ----------
 
-    store.renameTemplate(template, name);
+  void _startSelecting() {
+    setState(() {
+      _isSelecting = true;
+      _selectedIds.clear();
+    });
   }
 
-  Future<void> _deleteTemplate(
-    BuildContext context,
-    PackingTemplate template,
-  ) async {
+  void _stopSelecting() {
+    setState(() {
+      _isSelecting = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelected(PackingTemplate template, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedIds.add(template.id);
+      } else {
+        _selectedIds.remove(template.id);
+      }
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = _store.templates
+        .where((template) => _selectedIds.contains(template.id))
+        .toList();
     final confirmed = await confirmAction(
       context,
       title: 'テンプレートの削除',
       message:
-          '「${template.name}」を削除します。'
-          '中の持ち物 ${template.items.length} 個も削除され、元に戻せません。'
-          'チェックリストに追加済みの持ち物は消えません。',
+          '選んだ ${selected.length} 個のテンプレートを、中の持ち物ごと削除します。'
+          '元に戻せません。チェックリストに追加済みの持ち物は消えません。よろしいですか？',
       confirmLabel: '削除する',
     );
     if (!confirmed) return;
 
-    store.deleteTemplate(template);
+    _store.deleteTemplates(selected);
+    _stopSelecting();
   }
+
+  // ---------- 画面 ----------
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: store,
+      listenable: _store,
       builder: (context, _) {
-        final templates = store.templates;
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('テンプレートの編集'),
-            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-          ),
-          body: templates.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'テンプレートはまだありません。\n＋ボタンで作成してください。',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  children: [
-                    for (final template in templates)
-                      ListTile(
-                        key: ValueKey(template.id),
-                        title: Text(template.name),
-                        subtitle: Text('${template.items.length} 個'),
-                        onTap: () => _openTemplate(context, template),
-                        trailing: PopupMenuButton<String>(
-                          tooltip: 'メニュー',
-                          onSelected: (action) {
-                            if (action == 'rename') {
-                              _renameTemplate(context, template);
-                            } else {
-                              _deleteTemplate(context, template);
-                            }
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'rename',
-                              child: Text('名前を変更'),
-                            ),
-                            PopupMenuItem(value: 'delete', child: Text('削除')),
-                          ],
-                        ),
+        final templates = _store.templates;
+        return PopScope(
+          // 選択モード中の戻る操作では、画面を閉じずに選択モードを終える。
+          canPop: !_isSelecting,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _stopSelecting();
+          },
+          child: Scaffold(
+            appBar: _isSelecting
+                ? selectionAppBar(
+                    context,
+                    selectedCount: _selectedIds.length,
+                    selectableCount: templates.length,
+                    onClose: _stopSelecting,
+                    onSelectAll: () => setState(() {
+                      _selectedIds.addAll(templates.map((t) => t.id));
+                    }),
+                    onClearAll: () => setState(_selectedIds.clear),
+                  )
+                : AppBar(
+                    title: const Text('テンプレートの編集'),
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.inversePrimary,
+                    actions: [
+                      PopupMenuButton<String>(
+                        tooltip: 'その他の操作',
+                        onSelected: (_) => _startSelecting(),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'select',
+                            enabled: templates.isNotEmpty,
+                            child: const Text('選択（削除）'),
+                          ),
+                        ],
                       ),
-                  ],
-                ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () => _addTemplate(context),
-            tooltip: 'テンプレートを作成',
-            child: const Icon(Icons.add),
+                    ],
+                  ),
+            body: templates.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'テンプレートはまだありません。\n＋ボタンで作成してください。',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.only(bottom: 88),
+                    // 並び替えは行の長押しで行う。標準のつまみは出さない。
+                    buildDefaultDragHandles: false,
+                    header: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Text(
+                        _isSelecting
+                            ? '削除するテンプレートを選んでください。'
+                            : '名前をタップすると名前を変更、それ以外の場所か「＞」で中身を編集できます。'
+                                  '長押しすると並び順を変えられます。',
+                      ),
+                    ),
+                    itemCount: templates.length,
+                    itemBuilder: (context, index) {
+                      final template = templates[index];
+                      final tile = _buildTile(template);
+                      return _isSelecting
+                          ? KeyedSubtree(
+                              key: ValueKey(template.id),
+                              child: tile,
+                            )
+                          : QuickLongPressDragListener(
+                              key: ValueKey(template.id),
+                              index: index,
+                              child: tile,
+                            );
+                    },
+                    onReorder: _store.reorderTemplates,
+                  ),
+            floatingActionButton: _isSelecting
+                ? null
+                : FloatingActionButton(
+                    onPressed: _addTemplate,
+                    tooltip: 'テンプレートを作成',
+                    child: const Icon(Icons.add),
+                  ),
+            bottomNavigationBar: _isSelecting
+                ? selectionBottomBar(
+                    actions: [
+                      selectionDeleteButton(
+                        context,
+                        enabled: _selectedIds.isNotEmpty,
+                        onPressed: _deleteSelected,
+                      ),
+                    ],
+                  )
+                : null,
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTile(PackingTemplate template) {
+    final subtitle = Text('${template.items.length} 個');
+
+    if (_isSelecting) {
+      final selected = _selectedIds.contains(template.id);
+      return ListTile(
+        leading: SelectionCheckbox(
+          selected: selected,
+          onChanged: (value) => _toggleSelected(template, value),
+        ),
+        title: Text(template.name),
+        subtitle: subtitle,
+        onTap: () => _toggleSelected(template, !selected),
+      );
+    }
+
+    // 名前のタップは名前の変更。行のそれ以外の場所と「＞」は中身の編集を開く。
+    return ListTile(
+      title: InlineNameEditor(
+        name: template.name,
+        hintText: 'テンプレート名',
+        onChanged: (name) => _store.renameTemplate(template, name),
+      ),
+      subtitle: subtitle,
+      onTap: () => _openTemplate(template),
+      trailing: IconButton(
+        icon: const Icon(Icons.chevron_right),
+        tooltip: '中身を編集',
+        onPressed: () => _openTemplate(template),
+      ),
     );
   }
 }
