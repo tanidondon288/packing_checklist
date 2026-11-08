@@ -1,0 +1,132 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:packing_checklist/data/domestic_template.dart';
+import 'package:packing_checklist/models/app_data.dart';
+import 'package:packing_checklist/models/checklist.dart';
+import 'package:packing_checklist/models/item_category.dart';
+import 'package:packing_checklist/models/packing_item.dart';
+import 'package:packing_checklist/models/packing_template.dart';
+
+void main() {
+  group('初期データ', () {
+    final data = AppData.initial();
+
+    test('テンプレートと同じ順番でカテゴリを作り、最後に「未分類」を置く', () {
+      expect(data.categories.map((category) => category.name), [
+        ...domesticTemplateItems.keys,
+        uncategorizedName,
+      ]);
+      expect(data.defaultCategoryId, data.categories.last.id);
+    });
+
+    test('空のチェックリストが1つあり、それを表示する', () {
+      expect(data.checklists, hasLength(1));
+      expect(data.currentChecklist.items, isEmpty);
+    });
+
+    test('国内旅行テンプレートの持ち物にカテゴリが付いている', () {
+      final template = data.templates.single;
+      final nameById = {
+        for (final category in data.categories) category.id: category.name,
+      };
+
+      expect(template.name, domesticTemplateName);
+      for (final entry in domesticTemplateItems.entries) {
+        final names = template.items
+            .where((item) => nameById[item.categoryId] == entry.key)
+            .map((item) => item.name);
+        expect(names, entry.value);
+      }
+    });
+
+    test('テンプレートの中に同じ名前が重複していない', () {
+      final names = domesticTemplateItems.values.expand((names) => names);
+      expect(names.toSet().length, names.length);
+    });
+  });
+
+  test('JSONに変換して復元しても内容が変わらない', () {
+    final original = AppData.initial();
+    original.currentChecklist.items.add(
+      PackingItem(
+        name: '財布',
+        categoryId: original.categories.first.id,
+        isChecked: true,
+      ),
+    );
+
+    final restored = AppData.fromJson(
+      jsonDecode(jsonEncode(original.toJson())) as Map<String, dynamic>,
+    );
+
+    expect(jsonEncode(restored.toJson()), jsonEncode(original.toJson()));
+  });
+
+  group('食い違ったデータを直す', () {
+    test('存在しないカテゴリの持ち物は「未分類」に入れる', () {
+      final valuables = ItemCategory(name: '貴重品');
+      final uncategorized = ItemCategory(name: uncategorizedName);
+      final checklist = Checklist(
+        name: 'テスト',
+        items: [PackingItem(name: '財布', categoryId: 'deleted')],
+      );
+      final template = PackingTemplate(
+        name: 'テスト',
+        items: [TemplateItem(name: '現金', categoryId: 'deleted')],
+      );
+
+      final data = AppData(
+        categories: [valuables, uncategorized],
+        checklists: [checklist],
+        templates: [template],
+        currentChecklistId: checklist.id,
+        defaultCategoryId: uncategorized.id,
+      );
+
+      expect(data.currentChecklist.items.single.categoryId, uncategorized.id);
+      expect(data.templates.single.items.single.categoryId, uncategorized.id);
+    });
+
+    test('カテゴリやチェックリストが空なら「未分類」とリストを1つ作る', () {
+      final data = AppData(
+        categories: [],
+        checklists: [],
+        templates: [],
+        currentChecklistId: 'missing',
+        defaultCategoryId: 'missing',
+      );
+
+      expect(data.categories.single.name, uncategorizedName);
+      expect(data.defaultCategoryId, data.categories.single.id);
+      expect(data.checklists, hasLength(1));
+      expect(data.currentChecklist, same(data.checklists.single));
+    });
+
+    test('「未分類」のない古い保存データには、持ち物を残したまま「未分類」を足す', () {
+      final current = AppData.initial();
+      final valuablesId = current.categories.first.id;
+      current.currentChecklist.items.add(
+        PackingItem(name: '財布', categoryId: valuablesId, isChecked: true),
+      );
+      // 1つ前のコミットの保存形式を再現する（defaultCategoryId と「未分類」がない）。
+      final oldJson = current.toJson()
+        ..remove('defaultCategoryId')
+        ..['categories'] = (current.toJson()['categories'] as List)
+            .where((category) => category['name'] != uncategorizedName)
+            .toList();
+
+      final data = AppData.fromJson(
+        jsonDecode(jsonEncode(oldJson)) as Map<String, dynamic>,
+      );
+
+      expect(data.categories.last.name, uncategorizedName);
+      expect(data.defaultCategoryId, data.categories.last.id);
+      final wallet = data.currentChecklist.items.single;
+      expect(wallet.name, '財布');
+      expect(wallet.categoryId, valuablesId);
+      expect(wallet.isChecked, isTrue);
+    });
+  });
+}
