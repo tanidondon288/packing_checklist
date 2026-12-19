@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/item_category.dart';
+import '../theme/app_theme.dart';
+import '../widgets/category_color_picker.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/name_dialog.dart';
@@ -36,18 +38,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Future<void> _addCategory() async {
-    final name = await showDialog<String>(
+    final result = await showDialog<CategoryDialogResult>(
       context: context,
-      builder: (context) => NameDialog(
-        title: 'カテゴリを追加',
-        confirmLabel: '追加',
-        label: 'カテゴリ名',
+      builder: (context) => CategoryDialog(
+        // まだ使われていない色を、最初から選んでおく。
+        initialColorKey: suggestedColorKey(
+          categories: _store.categories,
+          defaultCategoryId: _store.defaultCategoryId,
+        ),
         validate: _nameValidator(),
       ),
     );
-    if (name == null) return;
+    if (result == null) return;
 
-    _store.addCategory(name);
+    _store.addCategory(result.name, colorKey: result.colorKey);
+  }
+
+  Future<void> _changeColor(ItemCategory category, String currentKey) async {
+    final key = await showCategoryColorDialog(
+      context,
+      categoryName: category.name,
+      currentKey: currentKey,
+    );
+    if (key == null) return;
+
+    _store.setCategoryColor(category, key);
   }
 
   /// 名前をタップして直接変更したときの処理。同じ名前があれば変更せず知らせる。
@@ -145,9 +160,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   )
                 : AppBar(
                     title: const Text('カテゴリの編集'),
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.inversePrimary,
                     actions: [
                       PopupMenuButton<String>(
                         tooltip: 'その他の操作',
@@ -179,7 +191,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               itemCount: categories.length,
               itemBuilder: (context, index) {
                 final category = categories[index];
-                final tile = _buildTile(category);
+                final tile = CardSegment(
+                  isFirst: index == 0,
+                  isLast: index == categories.length - 1,
+                  child: _buildTile(category),
+                );
                 return _isSelecting
                     ? KeyedSubtree(key: ValueKey(category.id), child: tile)
                     : QuickLongPressDragListener(
@@ -235,7 +251,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       );
     }
 
+    final colorKey = categoryColorKeyOf(
+      category,
+      categories: _store.categories,
+      defaultCategoryId: _store.defaultCategoryId,
+    );
     return ListTile(
+      // チェックリストの見出しと同じ色の丸。タップすると色を変えられる。
+      leading: IconButton(
+        tooltip: '色を変更',
+        onPressed: () => _changeColor(category, colorKey),
+        icon: CategoryColorDot(colors: categoryPalette[colorKey]!),
+      ),
       title: InlineNameEditor(
         name: category.name,
         hintText: 'カテゴリ名',

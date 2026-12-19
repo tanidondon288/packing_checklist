@@ -15,34 +15,32 @@ class AppData {
     required this.currentChecklistId,
     required this.defaultCategoryId,
     this.showUncheckedOnly = false,
+    this.sampleTemplatesVersion = 0,
   }) {
     _normalize();
+    if (sampleTemplatesVersion < currentSampleTemplatesVersion) {
+      _addSampleTemplates();
+    }
   }
+
+  /// 用意するテンプレート（[sampleTemplates]）の版。テンプレートを増やしたら上げる。
+  ///
+  /// 保存データの版がこれより古ければ、まだないテンプレートを1度だけ追加する。
+  /// 追加したあとに削除したテンプレートが、また増えることはない。
+  static const int currentSampleTemplatesVersion = 1;
 
   /// 初めて起動したときのデータ。
   ///
-  /// 「国内旅行」テンプレートと、そのカテゴリ、「未分類」、
-  /// 空のチェックリストを1つ用意する。
+  /// 「未分類」と空のチェックリストを1つ作る。テンプレート（[sampleTemplates]）と
+  /// そのカテゴリは、コンストラクタが追加する。
   factory AppData.initial() {
-    final categories = <ItemCategory>[];
-    final templateItems = <TemplateItem>[];
-    for (final entry in domesticTemplateItems.entries) {
-      final category = ItemCategory(name: entry.key);
-      categories.add(category);
-      for (final name in entry.value) {
-        templateItems.add(TemplateItem(name: name, categoryId: category.id));
-      }
-    }
     final uncategorized = ItemCategory(name: uncategorizedName);
-    categories.add(uncategorized);
     final checklist = Checklist(name: '持ち物リスト');
 
     return AppData(
-      categories: categories,
+      categories: [uncategorized],
       checklists: [checklist],
-      templates: [
-        PackingTemplate(name: domesticTemplateName, items: templateItems),
-      ],
+      templates: [],
       currentChecklistId: checklist.id,
       defaultCategoryId: uncategorized.id,
     );
@@ -64,6 +62,8 @@ class AppData {
       // この項目がない古い保存データでは、_normalize が「未分類」を作る。
       defaultCategoryId: json['defaultCategoryId'] as String? ?? '',
       showUncheckedOnly: json['showUncheckedOnly'] as bool? ?? false,
+      // この項目がない古い保存データでは 0 になり、テンプレートが追加される。
+      sampleTemplatesVersion: json['sampleTemplatesVersion'] as int? ?? 0,
     );
   }
 
@@ -80,6 +80,9 @@ class AppData {
   /// true のとき、チェックリストでは未チェックの持ち物だけを表示する。
   bool showUncheckedOnly;
 
+  /// 追加済みのテンプレートの版。[currentSampleTemplatesVersion] を参照。
+  int sampleTemplatesVersion;
+
   /// 今表示しているチェックリスト。
   Checklist get currentChecklist =>
       checklists.firstWhere((checklist) => checklist.id == currentChecklistId);
@@ -91,7 +94,50 @@ class AppData {
     'currentChecklistId': currentChecklistId,
     'defaultCategoryId': defaultCategoryId,
     'showUncheckedOnly': showUncheckedOnly,
+    'sampleTemplatesVersion': sampleTemplatesVersion,
   };
+
+  /// [sampleTemplates] のうち、同じ名前のテンプレートがまだないものを追加する。
+  ///
+  /// 持ち物のカテゴリは名前が同じものを使い、なければ「未分類」の手前に作る。
+  void _addSampleTemplates() {
+    ItemCategory categoryNamed(String name) {
+      for (final category in categories) {
+        if (category.name == name) return category;
+      }
+      final category = ItemCategory(name: name);
+      final defaultIndex = categories.indexWhere(
+        (category) => category.id == defaultCategoryId,
+      );
+      categories.insert(
+        defaultIndex == categories.length - 1
+            ? defaultIndex
+            : categories.length,
+        category,
+      );
+      return category;
+    }
+
+    final existingNames = templates.map((template) => template.name).toSet();
+    for (final sample in sampleTemplates) {
+      if (existingNames.contains(sample.name)) continue;
+      templates.add(
+        PackingTemplate(
+          name: sample.name,
+          items: [
+            for (final MapEntry(key: categoryName, value: names)
+                in sample.items.entries)
+              for (final name in names)
+                TemplateItem(
+                  name: name,
+                  categoryId: categoryNamed(categoryName).id,
+                ),
+          ],
+        ),
+      );
+    }
+    sampleTemplatesVersion = currentSampleTemplatesVersion;
+  }
 
   /// データの食い違いを直し、画面が必ず表示できる状態にする。
   void _normalize() {

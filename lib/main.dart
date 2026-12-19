@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/app_store.dart';
 import 'screens/checklist_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const PackingChecklistApp());
@@ -35,9 +36,7 @@ class _PackingChecklistAppState extends State<PackingChecklistApp> {
     return MaterialApp(
       title: '持ち物チェック',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-      ),
+      theme: buildAppTheme(),
       home: ChecklistScreen(store: _store),
     );
   }

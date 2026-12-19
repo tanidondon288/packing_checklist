@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/categorized_item.dart';
 import '../models/item_category.dart';
+import '../theme/app_theme.dart';
 
 /// 行を長押ししてから並び替えが始まるまでの時間。
 ///
@@ -30,36 +31,137 @@ class QuickLongPressDragListener extends ReorderableDragStartListener {
   }
 }
 
-/// カテゴリの見出し。右側に件数などの補足を表示できる。
-class CategoryHeader extends StatelessWidget {
-  const CategoryHeader({super.key, required this.name, this.trailing});
+/// カテゴリ名を、色の付いた角丸のラベルで表示する。
+class CategoryLabel extends StatelessWidget {
+  const CategoryLabel({super.key, required this.name, required this.colors});
 
   final String name;
+  final CategoryColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        child: Text(
+          name,
+          style: TextStyle(
+            color: colors.foreground,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// カテゴリの見出し。左に色付きのラベル、右に件数などの補足を表示する。
+class CategoryHeader extends StatelessWidget {
+  const CategoryHeader({
+    super.key,
+    required this.name,
+    required this.colors,
+    this.trailing,
+  });
+
+  final String name;
+  final CategoryColors colors;
   final String? trailing;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
       child: Row(
         children: [
+          // ラベルが長いときは、補足の手前で折り返す。
           Expanded(
-            child: Text(
-              name,
-              style: theme.textTheme.titleSmall?.copyWith(color: color),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: CategoryLabel(name: name, colors: colors),
             ),
           ),
+          const SizedBox(width: 8),
           if (trailing != null)
             Text(
               trailing!,
-              style: theme.textTheme.bodySmall?.copyWith(color: color),
+              style: const TextStyle(color: AppColors.secondary, fontSize: 12),
             ),
         ],
       ),
     );
   }
+}
+
+/// 白い角丸カードの一部として、1行を表示する。
+///
+/// 縦に並んだ行のうち、[isFirst] の行は上の角を、[isLast] の行は下の角を丸める。
+/// 最後の行以外は、下に区切り線を引く。続けて並べると1枚のカードに見える。
+class CardSegment extends StatelessWidget {
+  const CardSegment({
+    super.key,
+    required this.child,
+    required this.isFirst,
+    required this.isLast,
+    this.dividerIndent = 56,
+  });
+
+  final Widget child;
+  final bool isFirst;
+  final bool isLast;
+
+  /// 区切り線の左の余白。チェックボックスの下には線を引かない。
+  final double dividerIndent;
+
+  static const double radius = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    const corner = Radius.circular(radius);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // Material で包むと、行をタップしたときの波紋がカードの中に表示される。
+      child: Material(
+        color: AppColors.card,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.vertical(
+          top: isFirst ? corner : Radius.zero,
+          bottom: isLast ? corner : Radius.zero,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            child,
+            if (!isLast) Divider(indent: dividerIndent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 並び替えで持ち上げた行の見た目。影を付けて、浮いているように見せる。
+Widget liftedRowDecorator(
+  Widget child,
+  int index,
+  Animation<double> animation,
+) {
+  return AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) => Material(
+      color: Colors.transparent,
+      elevation: 6 * Curves.easeOut.transform(animation.value),
+      shadowColor: Colors.black38,
+      borderRadius: BorderRadius.circular(CardSegment.radius),
+      child: child,
+    ),
+    child: child,
+  );
 }
 
 /// 一覧の1行。カテゴリの見出しか、持ち物のどちらか。
@@ -71,8 +173,12 @@ class _HeaderRow<T> extends _Row<T> {
 }
 
 class _ItemRow<T> extends _Row<T> {
-  _ItemRow(this.item);
+  _ItemRow(this.item, {required this.isFirst, required this.isLast});
   final T item;
+
+  /// カテゴリの中で最初の行、最後の行なら true。カードの角を丸めるのに使う。
+  final bool isFirst;
+  final bool isLast;
 }
 
 /// 持ち物の移動先。[GroupedItemList.onMove] に渡す。
@@ -93,9 +199,13 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
     required this.items,
     required this.itemBuilder,
     required this.onMove,
+    required this.defaultCategoryId,
     this.headerTrailing,
     this.reorderable = true,
   });
+
+  /// 初期カテゴリ（「未分類」）のID。このカテゴリのラベルはグレーにする。
+  final String defaultCategoryId;
 
   /// false のときは長押しで動かせない（選択モード中など）。
   final bool reorderable;
@@ -118,12 +228,20 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
   List<_Row<T>> _buildRows() {
     final rows = <_Row<T>>[];
     for (final category in categories) {
-      final itemsInCategory = items.where(
-        (item) => item.categoryId == category.id,
-      );
+      final itemsInCategory = items
+          .where((item) => item.categoryId == category.id)
+          .toList();
       if (itemsInCategory.isEmpty) continue;
       rows.add(_HeaderRow(category));
-      rows.addAll(itemsInCategory.map(_ItemRow.new));
+      for (var i = 0; i < itemsInCategory.length; i++) {
+        rows.add(
+          _ItemRow(
+            itemsInCategory[i],
+            isFirst: i == 0,
+            isLast: i == itemsInCategory.length - 1,
+          ),
+        );
+      }
     }
     return rows;
   }
@@ -179,6 +297,27 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
     ));
   }
 
+  Widget _buildItem(
+    BuildContext context,
+    int index,
+    T item,
+    bool isFirst,
+    bool isLast,
+  ) {
+    final card = CardSegment(
+      isFirst: isFirst,
+      isLast: isLast,
+      child: itemBuilder(context, item),
+    );
+    return reorderable
+        ? QuickLongPressDragListener(
+            key: ValueKey(item.id),
+            index: index,
+            child: card,
+          )
+        : KeyedSubtree(key: ValueKey(item.id), child: card);
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = _buildRows();
@@ -187,25 +326,27 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 88),
       // 並び替えは持ち物の行の長押しで行う（下で設定する）。標準のつまみは出さない。
       buildDefaultDragHandles: false,
+      proxyDecorator: liftedRowDecorator,
       itemCount: rows.length,
       itemBuilder: (context, index) {
         return switch (rows[index]) {
           _HeaderRow<T>(:final category) => CategoryHeader(
             key: ValueKey('header-${category.id}'),
             name: category.name,
+            colors: categoryColorsOf(
+              category,
+              categories: categories,
+              defaultCategoryId: defaultCategoryId,
+            ),
             trailing: headerTrailing?.call(category),
           ),
-          _ItemRow<T>(:final item) =>
-            reorderable
-                ? QuickLongPressDragListener(
-                    key: ValueKey(item.id),
-                    index: index,
-                    child: itemBuilder(context, item),
-                  )
-                : KeyedSubtree(
-                    key: ValueKey(item.id),
-                    child: itemBuilder(context, item),
-                  ),
+          _ItemRow<T>(:final item, :final isFirst, :final isLast) => _buildItem(
+            context,
+            index,
+            item,
+            isFirst,
+            isLast,
+          ),
         };
       },
       onReorder: (oldIndex, newIndex) =>

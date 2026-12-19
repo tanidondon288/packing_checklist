@@ -13,9 +13,12 @@ void main() {
   group('初期データ', () {
     final data = AppData.initial();
 
-    test('テンプレートと同じ順番でカテゴリを作り、最後に「未分類」を置く', () {
+    test('テンプレートに出てくる順番でカテゴリを作り、最後に「未分類」を置く', () {
+      final expected = <String>{
+        for (final sample in sampleTemplates) ...sample.items.keys,
+      };
       expect(data.categories.map((category) => category.name), [
-        ...domesticTemplateItems.keys,
+        ...expected,
         uncategorizedName,
       ]);
       expect(data.defaultCategoryId, data.categories.last.id);
@@ -26,24 +29,71 @@ void main() {
       expect(data.currentChecklist.items, isEmpty);
     });
 
-    test('国内旅行テンプレートの持ち物にカテゴリが付いている', () {
-      final template = data.templates.single;
+    test('用意したテンプレートが、この順番で並ぶ', () {
+      expect(data.templates.map((template) => template.name), [
+        for (final sample in sampleTemplates) sample.name,
+      ]);
+      expect(
+        data.templates.map((template) => template.name),
+        contains('長野スキー'),
+      );
+    });
+
+    test('テンプレートの持ち物にカテゴリが付いている', () {
       final nameById = {
         for (final category in data.categories) category.id: category.name,
       };
 
-      expect(template.name, domesticTemplateName);
-      for (final entry in domesticTemplateItems.entries) {
-        final names = template.items
-            .where((item) => nameById[item.categoryId] == entry.key)
-            .map((item) => item.name);
-        expect(names, entry.value);
+      for (final sample in sampleTemplates) {
+        final template = data.templates.firstWhere(
+          (t) => t.name == sample.name,
+        );
+        for (final entry in sample.items.entries) {
+          final names = template.items
+              .where((item) => nameById[item.categoryId] == entry.key)
+              .map((item) => item.name);
+          expect(names, entry.value, reason: '${sample.name}の${entry.key}');
+        }
       }
     });
 
     test('テンプレートの中に同じ名前が重複していない', () {
-      final names = domesticTemplateItems.values.expand((names) => names);
-      expect(names.toSet().length, names.length);
+      for (final sample in sampleTemplates) {
+        final names = sample.items.values.expand((names) => names);
+        expect(names.toSet().length, names.length, reason: sample.name);
+      }
+    });
+  });
+
+  group('テンプレートの追加（古い保存データ）', () {
+    /// テンプレートを追加する前の保存形式を再現する。
+    Map<String, dynamic> oldJsonOf(AppData data) =>
+        jsonDecode(jsonEncode(data.toJson()..remove('sampleTemplatesVersion')))
+            as Map<String, dynamic>;
+
+    test('まだないテンプレートだけを追加し、既存のカテゴリを使う', () {
+      final current = AppData.initial();
+      current.templates.removeWhere((t) => t.name != domesticTemplateName);
+      final json = oldJsonOf(current);
+
+      final data = AppData.fromJson(json);
+
+      expect(data.templates, hasLength(sampleTemplates.length));
+      expect(data.templates.first.name, domesticTemplateName);
+      // 「貴重品」は同じものを使い、増やさない。
+      expect(data.categories.where((c) => c.name == '貴重品'), hasLength(1));
+      expect(data.categories.last.name, uncategorizedName);
+    });
+
+    test('一度追加したあとに削除したテンプレートは、また追加しない', () {
+      final current = AppData.initial();
+      current.templates.removeWhere((t) => t.name == '長野スキー');
+
+      final data = AppData.fromJson(
+        jsonDecode(jsonEncode(current.toJson())) as Map<String, dynamic>,
+      );
+
+      expect(data.templates.map((t) => t.name), isNot(contains('長野スキー')));
     });
   });
 
@@ -83,6 +133,7 @@ void main() {
         templates: [template],
         currentChecklistId: checklist.id,
         defaultCategoryId: uncategorized.id,
+        sampleTemplatesVersion: AppData.currentSampleTemplatesVersion,
       );
 
       expect(data.currentChecklist.items.single.categoryId, uncategorized.id);
@@ -96,6 +147,7 @@ void main() {
         templates: [],
         currentChecklistId: 'missing',
         defaultCategoryId: 'missing',
+        sampleTemplatesVersion: AppData.currentSampleTemplatesVersion,
       );
 
       expect(data.categories.single.name, uncategorizedName);

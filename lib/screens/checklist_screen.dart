@@ -4,10 +4,12 @@ import '../data/app_store.dart';
 import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
+import '../theme/app_theme.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
+import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
 import 'categories_screen.dart';
 import 'templates_screen.dart';
@@ -252,6 +254,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     }
 
     final skippedCount = template.items.length - newItems.length;
+    // 初めてテンプレートを使うときは、チェックリストの名前も変わる。
+    final newName = _store.checklistNameForTemplate(template);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -260,6 +264,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         content: Text(
           '次の ${newItems.length} 個を追加します。\n'
           '${skippedCount > 0 ? '（すでにある $skippedCount 個は追加しません）\n' : ''}'
+          '${newName != null ? 'チェックリストの名前は「$newName」になります。\n' : ''}'
           '\n${newItems.map((item) => item.name).join('、')}',
         ),
         actions: [
@@ -276,7 +281,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (confirmed != true) return;
 
-    _store.addTemplateItems(newItems);
+    _store.addTemplateItems(template, newItems);
   }
 
   // ---------- チェックリストの管理（メニュー） ----------
@@ -426,9 +431,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(isLoading ? '持ち物チェック' : _store.currentChecklist.name),
-            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-            // リスト名を表示する幅を確保するため、操作は「⋮」メニューにまとめる。
+            // チェックリスト名は、画面の上部に大きく表示する（_buildTitle）。
+            title: isLoading ? const Text('持ち物チェック') : null,
             actions: [
               if (!isLoading)
                 PopupMenuButton<_ScreenAction>(
@@ -542,17 +546,45 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         .toList();
   }
 
+  /// チェックリスト名の大きな見出し。
+  Widget _buildTitle() {
+    return Text(
+      _store.currentChecklist.name,
+      key: const ValueKey('checklist-title'),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        color: AppColors.ink,
+        height: 1.25,
+      ),
+    );
+  }
+
   Widget _buildBody(List<PackingItem> items, int checkedCount) {
     if (items.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            '持ち物はまだありません。\n'
-            '＋ボタン、または右上の「⋮」→「テンプレートから追加」で追加してください。',
-            textAlign: TextAlign.center,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _buildTitle(),
           ),
-        ),
+          const Expanded(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  '持ち物はまだありません。\n'
+                  '＋ボタン、または右上の「⋮」→「テンプレートから追加」で追加してください。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.secondary),
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -562,31 +594,55 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          // 幅はすべて画面幅から割り当てる。文字の幅に合わせると、Web 版では
-          // 日本語フォントの読み込み前に測った狭い幅のままになり、文字が切れるため。
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
           child: Row(
             children: [
-              Expanded(child: Text('$checkedCount / ${items.length} 個 完了')),
-              const SizedBox(width: 8),
-              // 押すたびに「すべて」と「未チェック」を切り替える。ボタンには今の表示を出す。
+              ProgressRing(done: checkedCount, total: items.length),
+              const SizedBox(width: 14),
               Expanded(
-                child: OutlinedButton(
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    padding: WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildTitle(),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$checkedCount / ${items.length} 個 完了',
+                      style: const TextStyle(color: AppColors.secondary),
                     ),
-                  ),
-                  onPressed: _toggleView,
-                  child: Text(
-                    _store.showUncheckedOnly ? '未チェック' : 'すべて',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  ],
                 ),
               ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          // 押すたびに「すべて」と「未チェック」を切り替える。ボタンには今の表示を出す。
+          // 幅は固定にする。文字の幅に合わせると、Web 版では日本語フォントの
+          // 読み込み前に測った狭い幅のままになり、文字が切れるため。
+          child: SizedBox(
+            width: 128,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.ink,
+                backgroundColor: AppColors.card,
+                side: const BorderSide(color: AppColors.separator),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: _toggleView,
+              icon: Icon(
+                _store.showUncheckedOnly
+                    ? Icons.filter_alt
+                    : Icons.filter_alt_outlined,
+                size: 18,
+              ),
+              label: Text(
+                _store.showUncheckedOnly ? '未チェック' : 'すべて',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -594,6 +650,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               ? const Center(child: Text('未チェックのものはありません'))
               : GroupedItemList<PackingItem>(
                   categories: _store.categories,
+                  defaultCategoryId: _store.defaultCategoryId,
                   items: visibleItems,
                   reorderable: !_isSelecting,
                   // 見出しの完了数は、隠した持ち物も含めて数える。

@@ -15,7 +15,12 @@ import 'reorder.dart';
 ///
 /// 画面はこのクラスの変更通知を受けて表示し直す。変更するたびに自動で保存する。
 class AppStore extends ChangeNotifier {
-  AppStore({AppStorage? storage}) : _storage = storage ?? AppStorage();
+  AppStore({AppStorage? storage, DateTime Function()? clock})
+    : _storage = storage ?? AppStorage(),
+      _clock = clock ?? DateTime.now;
+
+  /// 今日の日付を知るための時計。テストでは決まった日付を返すものに差し替える。
+  final DateTime Function() _clock;
 
   final AppStorage _storage;
   AppData _data = AppData.initial();
@@ -212,10 +217,35 @@ class AppStore extends ChangeNotifier {
         .toList();
   }
 
-  void addTemplateItems(List<TemplateItem> templateItems) {
+  /// [template] から持ち物を追加したときの、チェックリストの新しい名前。
+  ///
+  /// テンプレートから追加した持ち物がまだ1つもなければ（初めてテンプレートを使うとき）、
+  /// 「2026/12/19 国内旅行」のように今日の日付とテンプレート名にする。
+  /// すでにあれば名前は変えないので null を返す。
+  String? checklistNameForTemplate(PackingTemplate template) {
+    if (currentChecklist.items.any((item) => item.fromTemplate)) return null;
+    final today = _clock();
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    return '${today.year}/${twoDigits(today.month)}/${twoDigits(today.day)}'
+        ' ${template.name}';
+  }
+
+  /// [template] の持ち物のうち [templateItems] を、表示中のチェックリストに追加する。
+  /// 初めてテンプレートを使うときは、チェックリストの名前も変える
+  /// （[checklistNameForTemplate] を参照）。
+  void addTemplateItems(
+    PackingTemplate template,
+    List<TemplateItem> templateItems,
+  ) {
+    final newName = checklistNameForTemplate(template);
+    if (newName != null) currentChecklist.name = newName;
     currentChecklist.items.addAll(
       templateItems.map(
-        (item) => PackingItem(name: item.name, categoryId: item.categoryId),
+        (item) => PackingItem(
+          name: item.name,
+          categoryId: item.categoryId,
+          fromTemplate: true,
+        ),
       ),
     );
     _changed();
@@ -224,8 +254,8 @@ class AppStore extends ChangeNotifier {
   // ---------- カテゴリ ----------
 
   /// カテゴリを作る。「未分類」が最後にあるときは、その手前に入れる。
-  ItemCategory addCategory(String name) {
-    final category = ItemCategory(name: name);
+  ItemCategory addCategory(String name, {String? colorKey}) {
+    final category = ItemCategory(name: name, colorKey: colorKey);
     final defaultIndex = categories.indexWhere(
       (category) => category.id == defaultCategoryId,
     );
@@ -239,6 +269,12 @@ class AppStore extends ChangeNotifier {
 
   void renameCategory(ItemCategory category, String name) {
     category.name = name;
+    _changed();
+  }
+
+  /// カテゴリのラベルの色を変える。
+  void setCategoryColor(ItemCategory category, String colorKey) {
+    category.colorKey = colorKey;
     _changed();
   }
 

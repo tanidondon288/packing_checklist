@@ -3,7 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:packing_checklist/data/app_store.dart';
 import 'package:packing_checklist/models/app_data.dart';
+import 'package:packing_checklist/data/domestic_template.dart';
 import 'package:packing_checklist/models/item_category.dart';
+import 'package:packing_checklist/models/packing_template.dart';
+import 'package:packing_checklist/theme/app_theme.dart';
 
 /// 保存データのない状態で読み込みまで済ませたストアを作る。
 Future<AppStore> loadedStore() async {
@@ -15,6 +18,11 @@ Future<AppStore> loadedStore() async {
 
 ItemCategory categoryNamed(AppStore store, String name) =>
     store.categories.firstWhere((category) => category.name == name);
+
+/// 「国内旅行」テンプレート。
+PackingTemplate domestic(AppStore store) => store.templates.firstWhere(
+  (template) => template.name == domesticTemplateName,
+);
 
 List<String> itemNames(AppStore store) =>
     store.currentChecklist.items.map((item) => item.name).toList();
@@ -82,6 +90,41 @@ void main() {
       expect(names.sublist(names.length - 2), ['書類', uncategorizedName]);
     });
 
+    test('選んだ色を保存し、選んでいないカテゴリは並び順で色が決まる', () async {
+      final store = await loadedStore();
+      final clothes = categoryNamed(store, '衣類');
+      String colorOf(ItemCategory category) => categoryColorKeyOf(
+        category,
+        categories: store.categories,
+        defaultCategoryId: store.defaultCategoryId,
+      );
+
+      // 初期状態では、2番目のカテゴリ（衣類）は自動で2番目の色、未分類はグレー。
+      expect(colorOf(clothes), 'blue');
+      expect(colorOf(categoryNamed(store, uncategorizedName)), 'gray');
+
+      store.setCategoryColor(clothes, 'red');
+      final restored = ItemCategory.fromJson(clothes.toJson());
+
+      expect(colorOf(clothes), 'red');
+      expect(restored.colorKey, 'red');
+    });
+
+    test('新しいカテゴリには、まだ使われていない色を勧める', () async {
+      final store = await loadedStore();
+
+      // 国内旅行のカテゴリ4つだけにすると、自動で最初の4色を使うので、5番目の色になる。
+      store.deleteCategories([
+        for (final name in ['スキー用品', '車', '仕事']) categoryNamed(store, name),
+      ]);
+      final suggested = suggestedColorKey(
+        categories: store.categories,
+        defaultCategoryId: store.defaultCategoryId,
+      );
+
+      expect(suggested, 'amber');
+    });
+
     test('同じ名前は使用済みと判定し、自分自身の名前は除く', () async {
       final store = await loadedStore();
       final clothes = categoryNamed(store, '衣類');
@@ -95,7 +138,8 @@ void main() {
       final store = await loadedStore();
       final clothes = categoryNamed(store, '衣類');
       store.addItem('着替え', clothes.id);
-      final templateClothes = store.templates.single.items
+      final templateClothes = store.templates
+          .expand((template) => template.items)
           .where((item) => item.categoryId == clothes.id)
           .length;
 
@@ -108,9 +152,9 @@ void main() {
         store.defaultCategoryId,
       );
       expect(
-        store.templates.single.items.where(
-          (item) => item.categoryId == clothes.id,
-        ),
+        store.templates
+            .expand((template) => template.items)
+            .where((item) => item.categoryId == clothes.id),
         isEmpty,
       );
     });
@@ -157,14 +201,14 @@ void main() {
       store.addItem('財布', store.defaultCategoryId);
       final trip = store.addChecklist('出張');
       store.addItem('名刺', store.defaultCategoryId);
-      final templateCount = store.templates.single.items.length;
+      final templateCount = domestic(store).items.length;
 
       store.deleteAllItems();
 
       expect(trip.items, isEmpty);
       expect(store.checklists, [first, trip]);
       expect(first.items.map((item) => item.name), ['財布']);
-      expect(store.templates.single.items, hasLength(templateCount));
+      expect(domestic(store).items, hasLength(templateCount));
     });
   });
 
@@ -237,19 +281,48 @@ void main() {
       expect(store.templates, isNot(contains(template)));
     });
 
+    test('初めてテンプレートから追加すると、リスト名が「日付 テンプレート名」になる', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(clock: () => DateTime(2026, 12, 19));
+      await store.load();
+      store.addItem('自分で足したもの', store.defaultCategoryId);
+      final ski = store.templates.firstWhere((t) => t.name == '長野スキー');
+
+      store.addTemplateItems(ski, store.newItemsFromTemplate(ski));
+
+      expect(store.currentChecklist.name, '2026/12/19 長野スキー');
+    });
+
+    test('テンプレートから追加済みの持ち物があれば、リスト名は変えない', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(clock: () => DateTime(2026, 1, 5));
+      await store.load();
+      final template = domestic(store);
+      store.addTemplateItems(template, template.items.take(2).toList());
+      expect(store.currentChecklist.name, '2026/01/05 国内旅行');
+
+      store.renameChecklist(store.currentChecklist, '冬の旅行');
+      final ski = store.templates.firstWhere((t) => t.name == '長野スキー');
+      expect(store.checklistNameForTemplate(ski), isNull);
+      store.addTemplateItems(ski, store.newItemsFromTemplate(ski));
+
+      expect(store.currentChecklist.name, '冬の旅行');
+    });
+
     test('テンプレートを並び替えられる', () async {
       final store = await loadedStore();
-      final domestic = store.templates.single;
-      final overseas = store.addTemplate('海外旅行');
+      final original = List.of(store.templates);
+      final added = store.addTemplate('温泉旅行');
 
-      store.reorderTemplates(1, 0);
+      // 最後に作ったテンプレートを先頭へ。
+      store.reorderTemplates(original.length, 0);
 
-      expect(store.templates, [overseas, domestic]);
+      expect(store.templates, [added, ...original]);
     });
 
     test('持ち物を削除して元に戻せる', () async {
       final store = await loadedStore();
-      final template = store.templates.single;
+      final template = domestic(store);
       final first = template.items.first;
 
       final index = store.deleteTemplateItem(template, first);
