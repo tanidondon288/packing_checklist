@@ -157,9 +157,6 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
                   )
                 : AppBar(
                     title: Text(_template.name),
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.inversePrimary,
                     actions: [
                       PopupMenuButton<_ScreenAction>(
                         tooltip: 'その他の操作',
@@ -197,6 +194,7 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
                   )
                 : GroupedItemList<TemplateItem>(
                     categories: _store.categories,
+                    defaultCategoryId: _store.defaultCategoryId,
                     items: items,
                     reorderable: !_isSelecting,
                     headerTrailing: (category) {

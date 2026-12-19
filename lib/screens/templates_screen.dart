@@ -126,9 +126,6 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                   )
                 : AppBar(
                     title: const Text('テンプレートの編集'),
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.inversePrimary,
                     actions: [
                       PopupMenuButton<String>(
                         tooltip: 'その他の操作',
@@ -169,7 +166,12 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                     itemCount: templates.length,
                     itemBuilder: (context, index) {
                       final template = templates[index];
-                      final tile = _buildTile(template);
+                      final tile = CardSegment(
+                        isFirst: index == 0,
+                        isLast: index == templates.length - 1,
+                        dividerIndent: 16,
+                        child: _buildTile(template),
+                      );
                       return _isSelecting
                           ? KeyedSubtree(
                               key: ValueKey(template.id),

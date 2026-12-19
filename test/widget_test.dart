@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:packing_checklist/data/domestic_template.dart';
 import 'package:packing_checklist/main.dart';
+import 'package:packing_checklist/theme/app_theme.dart';
+import 'package:packing_checklist/widgets/category_color_picker.dart';
 import 'package:packing_checklist/widgets/grouped_item_list.dart';
 
 /// アプリを起動し、保存データの読み込み完了まで待つ。
@@ -114,6 +116,14 @@ Future<void> startSelecting(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
+
+/// 画面上部に大きく表示する、チェックリスト名の見出し。
+Finder checklistTitle(String name) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      widget.key == const ValueKey('checklist-title') &&
+      widget.data == name,
+);
 
 /// 画面の上から下へ、[texts] がこの順に並んでいることを確かめる。
 void expectInOrder(WidgetTester tester, List<String> texts) {
@@ -565,7 +575,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('持ち物はまだありません'), findsOneWidget);
       // チェックリスト自体は残る。
-      expect(find.widgetWithText(AppBar, '持ち物リスト'), findsOneWidget);
+      expect(checklistTitle('持ち物リスト'), findsOneWidget);
     });
   });
 
@@ -714,8 +724,11 @@ void main() {
       (sum, names) => sum + names.length,
     );
 
+    /// 「テンプレートから追加」を開き、テンプレートの一覧から「国内旅行」を選ぶ。
     Future<void> openTemplate(WidgetTester tester) async {
       await tapScreenMenu(tester, 'テンプレートから追加');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('$domesticTemplateName（$templateCount 個）'));
       await tester.pumpAndSettle();
     }
 
@@ -729,6 +742,25 @@ void main() {
 
       expect(find.text('0 / $templateCount 個 完了'), findsOneWidget);
       expectInOrder(tester, ['貴重品', '財布', '現金']);
+    });
+
+    testWidgets('初めてテンプレートから追加すると、リスト名が「日付 テンプレート名」になる', (tester) async {
+      final now = DateTime.now();
+      String two(int value) => value.toString().padLeft(2, '0');
+      final expectedName =
+          '${now.year}/${two(now.month)}/${two(now.day)} $domesticTemplateName';
+      await startApp(tester);
+
+      await openTemplate(tester);
+      // 確認の画面で、新しい名前を知らせる。
+      expect(
+        find.textContaining('チェックリストの名前は「$expectedName」になります'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+
+      expect(checklistTitle(expectedName), findsOneWidget);
     });
 
     testWidgets('キャンセルすると何も追加しない', (tester) async {
@@ -778,12 +810,10 @@ void main() {
     await addItem(tester, '下着', category: '衣類');
 
     // 現金を、衣類の「着替え」と「下着」の間まで下げる。
-    // ドラッグ中は現金の抜けた分だけ下の行が1行ぶん詰まるので、その分を差し引く。
+    // 現金の中心を「着替え」の中心まで動かすと、現金の下端が「着替え」の
+    // 半分を越えるので、「着替え」の後ろに入る。
     final from = tester.getCenter(find.text('現金')).dy;
-    final change = tester.getCenter(find.text('着替え')).dy;
-    final underwear = tester.getCenter(find.text('下着')).dy;
-    final rowHeight = underwear - change;
-    final to = (change + underwear) / 2 - rowHeight;
+    final to = tester.getCenter(find.text('着替え')).dy;
     await longPressDrag(tester, '現金', to - from);
 
     expectInOrder(tester, ['衣類', '着替え', '現金', '下着']);
@@ -866,11 +896,11 @@ void main() {
       await openFromDrawer(tester, '新しいチェックリスト');
       await enterName(tester, '北海道旅行', '作成');
 
-      expect(find.widgetWithText(AppBar, '北海道旅行'), findsOneWidget);
+      expect(checklistTitle('北海道旅行'), findsOneWidget);
       expect(find.textContaining('持ち物はまだありません'), findsOneWidget);
 
       await openFromDrawer(tester, '持ち物リスト');
-      expect(find.widgetWithText(AppBar, '持ち物リスト'), findsOneWidget);
+      expect(checklistTitle('持ち物リスト'), findsOneWidget);
       expect(find.text('財布'), findsOneWidget);
     });
 
@@ -887,7 +917,7 @@ void main() {
         '名前を変更',
       );
       await enterName(tester, '大阪出張', '保存');
-      expect(find.widgetWithText(AppBar, '大阪出張'), findsOneWidget);
+      expect(checklistTitle('大阪出張'), findsOneWidget);
 
       await openDrawer(tester);
       await chooseMenuOf(
@@ -898,7 +928,7 @@ void main() {
       );
       await tester.tap(find.text('削除する'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, '持ち物リスト'), findsOneWidget);
+      expect(checklistTitle('持ち物リスト'), findsOneWidget);
     });
 
     testWidgets('カテゴリを追加すると、持ち物の追加で選べる', (tester) async {
@@ -913,6 +943,50 @@ void main() {
 
       await addItem(tester, '航空券', category: '書類');
       expectInOrder(tester, ['書類', '航空券']);
+    });
+
+    testWidgets('カテゴリを追加するときに色を選べ、あとから色を変えられる', (tester) async {
+      await startApp(tester);
+      await openFromDrawer(tester, 'カテゴリの編集');
+
+      // 追加するときに「赤」を選ぶ。
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('色 red'));
+      await tester.pumpAndSettle();
+      await enterName(tester, '書類', '追加');
+      // 追加したカテゴリは下のほうにあるので、見えるところまでスクロールする。
+      await tester.dragUntilVisible(
+        find.text('書類'),
+        find.byType(Scrollable).first,
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+
+      Color dotColorOf(String name) {
+        final dot = tester.widget<CategoryColorDot>(
+          find.descendant(
+            of: find.widgetWithText(ListTile, name),
+            matching: find.byType(CategoryColorDot),
+          ),
+        );
+        return dot.colors.foreground;
+      }
+
+      expect(dotColorOf('書類'), categoryPalette['red']!.foreground);
+
+      // 色の丸をタップして「青」に変える。
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, '書類'),
+          matching: find.byTooltip('色を変更'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('色 blue'));
+      await tester.pumpAndSettle();
+
+      expect(dotColorOf('書類'), categoryPalette['blue']!.foreground);
     });
 
     testWidgets('同じ名前のカテゴリは追加できない', (tester) async {
@@ -973,15 +1047,15 @@ void main() {
       await openFromDrawer(tester, 'テンプレートの編集');
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await enterName(tester, '海外旅行', '作成');
+      await enterName(tester, '温泉旅行', '作成');
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      final from = tester.getCenter(find.text('海外旅行')).dy;
+      final from = tester.getCenter(find.text('温泉旅行')).dy;
       final to = tester.getCenter(find.text(domesticTemplateName)).dy - 10;
-      await longPressDrag(tester, '海外旅行', to - from);
+      await longPressDrag(tester, '温泉旅行', to - from);
 
-      expectInOrder(tester, ['海外旅行', domesticTemplateName]);
+      expectInOrder(tester, ['温泉旅行', domesticTemplateName]);
     });
 
     testWidgets('カテゴリを選んで削除すると、持ち物は「未分類」に移る', (tester) async {
@@ -1016,8 +1090,8 @@ void main() {
 
       await tester.tap(find.text('すべて選択'));
       await tester.pump();
-      // 初期のカテゴリは5つで、そのうち「未分類」以外の4つが選ばれる。
-      expect(find.text('4 件選択'), findsOneWidget);
+      // 初期のカテゴリは8つで、そのうち「未分類」以外の7つが選ばれる。
+      expect(find.text('7 件選択'), findsOneWidget);
     });
 
     testWidgets('テンプレートを選んで削除できる', (tester) async {
@@ -1033,6 +1107,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('削除する'));
       await tester.pumpAndSettle();
+      expect(find.text(domesticTemplateName), findsNothing);
+      expect(find.text('長野スキー'), findsOneWidget);
+
+      // 残りもすべて選んで削除する。
+      await startSelecting(tester, '選択（削除）');
+      await tester.tap(find.text('すべて選択'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '削除'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('削除する'));
+      await tester.pumpAndSettle();
 
       expect(find.textContaining('テンプレートはまだありません'), findsOneWidget);
     });
@@ -1043,9 +1128,9 @@ void main() {
       await openFromDrawer(tester, 'テンプレートの編集');
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await enterName(tester, '海外旅行', '作成');
+      await enterName(tester, '温泉旅行', '作成');
       // 作成すると、そのテンプレートの編集画面が開く。
-      expect(find.widgetWithText(AppBar, '海外旅行'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, '温泉旅行'), findsOneWidget);
       await addItem(tester, 'パスポート', category: '貴重品');
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -1054,7 +1139,7 @@ void main() {
 
       await tapScreenMenu(tester, 'テンプレートから追加');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('海外旅行（1 個）'));
+      await tester.tap(find.text('温泉旅行（1 個）'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('追加する'));
       await tester.pumpAndSettle();
@@ -1085,6 +1170,12 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapScreenMenu(tester, 'テンプレートから追加');
+      await tester.pumpAndSettle();
+      // 財布を削除したので、1個減っている。
+      final count = domesticTemplateItems.values
+          .expand((names) => names)
+          .length;
+      await tester.tap(find.text('国内（1泊）（${count - 1} 個）'));
       await tester.pumpAndSettle();
       expect(find.text('「国内（1泊）」テンプレート'), findsOneWidget);
       // 追加内容の確認ダイアログの中を見る。
