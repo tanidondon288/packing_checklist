@@ -378,7 +378,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.playlist_add),
-              title: const Text('テンプレートから作成'),
+              title: const Text('テンプレから新しいリスト'),
               onTap: _addChecklistFromTemplate,
             ),
             const Divider(),
