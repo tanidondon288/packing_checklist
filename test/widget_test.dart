@@ -855,7 +855,7 @@ void main() {
       await startApp(tester);
       await addItem(tester, '財布');
 
-      await openFromDrawer(tester, 'テンプレートから作成');
+      await openFromDrawer(tester, 'テンプレから新しいリスト');
       await tester.tap(find.textContaining('長野スキー'));
       await tester.pumpAndSettle();
       // 名前の欄には「日付 テンプレート名」が入っている。
@@ -874,10 +874,10 @@ void main() {
       expect(find.text('0 / 1 個 完了'), findsOneWidget);
     });
 
-    testWidgets('テンプレートから作成をキャンセルすると、チェックリストは増えない', (tester) async {
+    testWidgets('「テンプレから新しいリスト」をキャンセルすると、チェックリストは増えない', (tester) async {
       await startApp(tester);
 
-      await openFromDrawer(tester, 'テンプレートから作成');
+      await openFromDrawer(tester, 'テンプレから新しいリスト');
       await tester.tap(find.textContaining('長野スキー'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('キャンセル'));
