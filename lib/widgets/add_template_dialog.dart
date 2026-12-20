@@ -14,6 +14,7 @@ class AddTemplateDialog extends StatefulWidget {
     required this.itemNames,
     required this.skippedCount,
     this.suggestedName,
+    this.confirmLabel = '追加する',
   });
 
   final String templateName;
@@ -25,6 +26,9 @@ class AddTemplateDialog extends StatefulWidget {
   final int skippedCount;
 
   final String? suggestedName;
+
+  /// 確定ボタンの文字。
+  final String confirmLabel;
 
   @override
   State<AddTemplateDialog> createState() => _AddTemplateDialogState();
@@ -94,7 +98,7 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('キャンセル'),
         ),
-        TextButton(onPressed: _submit, child: const Text('追加する')),
+        TextButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
     );
   }

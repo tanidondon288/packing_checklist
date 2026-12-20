@@ -181,37 +181,6 @@ void main() {
     });
   });
 
-  group('一括操作', () {
-    test('すべてにチェックを付けられる', () async {
-      final store = await loadedStore();
-      store.addItem('財布', store.defaultCategoryId);
-      store.addItem('現金', store.defaultCategoryId);
-
-      store.checkAll();
-
-      expect(
-        store.currentChecklist.items.every((item) => item.isChecked),
-        isTrue,
-      );
-    });
-
-    test('全削除は表示中のリストだけを空にし、ほかのリストとテンプレートは残す', () async {
-      final store = await loadedStore();
-      final first = store.currentChecklist;
-      store.addItem('財布', store.defaultCategoryId);
-      final trip = store.addChecklist('出張');
-      store.addItem('名刺', store.defaultCategoryId);
-      final templateCount = domestic(store).items.length;
-
-      store.deleteAllItems();
-
-      expect(trip.items, isEmpty);
-      expect(store.checklists, [first, trip]);
-      expect(first.items.map((item) => item.name), ['財布']);
-      expect(domestic(store).items, hasLength(templateCount));
-    });
-  });
-
   group('持ち物の移動', () {
     test('同じカテゴリの中で、指定した持ち物の前へ動かせる', () async {
       final store = await loadedStore();
@@ -309,6 +278,29 @@ void main() {
       store.addTemplateItems(store.newItemsFromTemplate(ski));
 
       expect(store.currentChecklist.name, '冬の旅行');
+    });
+
+    test('テンプレートから作ったチェックリストは、保存後も持ち物が残る', () async {
+      final store = await loadedStore();
+      final original = store.currentChecklist;
+      final template = domestic(store);
+
+      final trip = store.addChecklistFromTemplate('冬の旅行', template);
+      trip.items.first.name = '変えた名前';
+
+      expect(store.currentChecklist, trip);
+      expect(original.items, isEmpty);
+      expect(trip.items.length, template.items.length);
+      expect(trip.items.every((item) => item.fromTemplate), isTrue);
+      // チェックリスト側を変えても、テンプレートは変わらない。
+      expect(template.items.first.name, isNot('変えた名前'));
+
+      store.setChecked(trip.items.first, true);
+      await pumpEventQueue();
+      final reloaded = AppStore();
+      await reloaded.load();
+      expect(reloaded.currentChecklist.name, '冬の旅行');
+      expect(reloaded.currentChecklist.items.length, template.items.length);
     });
 
     test('テンプレートを並び替えられる', () async {

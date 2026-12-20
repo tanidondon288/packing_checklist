@@ -99,6 +99,16 @@ class AppStore extends ChangeNotifier {
     return checklist;
   }
 
+  /// [template] の持ち物が入ったチェックリストを作り、表示を切り替える。
+  Checklist addChecklistFromTemplate(String name, PackingTemplate template) {
+    final checklist = Checklist(name: name);
+    checklist.items.addAll(template.items.map(_itemFromTemplate));
+    checklists.add(checklist);
+    _data.currentChecklistId = checklist.id;
+    _changed();
+    return checklist;
+  }
+
   void renameChecklist(Checklist checklist, String name) {
     checklist.name = name;
     _changed();
@@ -194,19 +204,6 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  void checkAll() {
-    for (final item in currentChecklist.items) {
-      item.isChecked = true;
-    }
-    _changed();
-  }
-
-  /// 表示中のチェックリストの持ち物をすべて削除する。リスト自体は残す。
-  void deleteAllItems() {
-    currentChecklist.items.clear();
-    _changed();
-  }
-
   /// テンプレートの持ち物のうち、同じ名前がまだチェックリストにないものを返す。
   List<TemplateItem> newItemsFromTemplate(PackingTemplate template) {
     final existingNames = currentChecklist.items
@@ -224,6 +221,11 @@ class AppStore extends ChangeNotifier {
   /// すでにあれば名前は変えないので null を返す。
   String? suggestedChecklistName(PackingTemplate template) {
     if (currentChecklist.items.any((item) => item.fromTemplate)) return null;
+    return datedNameOf(template);
+  }
+
+  /// 「2026/12/19 国内旅行」のように、今日の日付とテンプレート名をつなげた名前。
+  String datedNameOf(PackingTemplate template) {
     final today = _clock();
     String twoDigits(int value) => value.toString().padLeft(2, '0');
     return '${today.year}/${twoDigits(today.month)}/${twoDigits(today.day)}'
@@ -237,17 +239,16 @@ class AppStore extends ChangeNotifier {
     String? checklistName,
   }) {
     if (checklistName != null) currentChecklist.name = checklistName;
-    currentChecklist.items.addAll(
-      templateItems.map(
-        (item) => PackingItem(
-          name: item.name,
-          categoryId: item.categoryId,
-          fromTemplate: true,
-        ),
-      ),
-    );
+    currentChecklist.items.addAll(templateItems.map(_itemFromTemplate));
     _changed();
   }
+
+  /// テンプレートの持ち物から、チェックリスト用の持ち物を作る。
+  PackingItem _itemFromTemplate(TemplateItem item) => PackingItem(
+    name: item.name,
+    categoryId: item.categoryId,
+    fromTemplate: true,
+  );
 
   // ---------- カテゴリ ----------
 
