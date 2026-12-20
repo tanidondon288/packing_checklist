@@ -5,6 +5,7 @@ import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
 import '../theme/app_theme.dart';
+import '../widgets/add_template_dialog.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
@@ -253,35 +254,19 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       return;
     }
 
-    final skippedCount = template.items.length - newItems.length;
-    // 初めてテンプレートを使うときは、チェックリストの名前も変わる。
-    final newName = _store.checklistNameForTemplate(template);
-    final confirmed = await showDialog<bool>(
+    final result = await showDialog<AddTemplateResult>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('「${template.name}」テンプレート'),
-        scrollable: true,
-        content: Text(
-          '次の ${newItems.length} 個を追加します。\n'
-          '${skippedCount > 0 ? '（すでにある $skippedCount 個は追加しません）\n' : ''}'
-          '${newName != null ? 'チェックリストの名前は「$newName」になります。\n' : ''}'
-          '\n${newItems.map((item) => item.name).join('、')}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('キャンセル'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('追加する'),
-          ),
-        ],
+      builder: (context) => AddTemplateDialog(
+        templateName: template.name,
+        itemNames: newItems.map((item) => item.name).toList(),
+        skippedCount: template.items.length - newItems.length,
+        // 初めてテンプレートを使うときだけ、チェックリストの名前も決めてもらう。
+        suggestedName: _store.suggestedChecklistName(template),
       ),
     );
-    if (confirmed != true) return;
+    if (result == null) return;
 
-    _store.addTemplateItems(template, newItems);
+    _store.addTemplateItems(newItems, checklistName: result.checklistName);
   }
 
   // ---------- チェックリストの管理（メニュー） ----------

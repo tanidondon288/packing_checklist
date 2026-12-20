@@ -217,12 +217,12 @@ class AppStore extends ChangeNotifier {
         .toList();
   }
 
-  /// [template] から持ち物を追加したときの、チェックリストの新しい名前。
+  /// [template] から持ち物を追加するときに勧める、チェックリストの名前。
   ///
   /// テンプレートから追加した持ち物がまだ1つもなければ（初めてテンプレートを使うとき）、
   /// 「2026/12/19 国内旅行」のように今日の日付とテンプレート名にする。
   /// すでにあれば名前は変えないので null を返す。
-  String? checklistNameForTemplate(PackingTemplate template) {
+  String? suggestedChecklistName(PackingTemplate template) {
     if (currentChecklist.items.any((item) => item.fromTemplate)) return null;
     final today = _clock();
     String twoDigits(int value) => value.toString().padLeft(2, '0');
@@ -230,15 +230,13 @@ class AppStore extends ChangeNotifier {
         ' ${template.name}';
   }
 
-  /// [template] の持ち物のうち [templateItems] を、表示中のチェックリストに追加する。
-  /// 初めてテンプレートを使うときは、チェックリストの名前も変える
-  /// （[checklistNameForTemplate] を参照）。
+  /// テンプレートの持ち物 [templateItems] を、表示中のチェックリストに追加する。
+  /// [checklistName] を渡すと、チェックリストの名前も変える。
   void addTemplateItems(
-    PackingTemplate template,
-    List<TemplateItem> templateItems,
-  ) {
-    final newName = checklistNameForTemplate(template);
-    if (newName != null) currentChecklist.name = newName;
+    List<TemplateItem> templateItems, {
+    String? checklistName,
+  }) {
+    if (checklistName != null) currentChecklist.name = checklistName;
     currentChecklist.items.addAll(
       templateItems.map(
         (item) => PackingItem(

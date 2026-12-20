@@ -281,30 +281,32 @@ void main() {
       expect(store.templates, isNot(contains(template)));
     });
 
-    test('初めてテンプレートから追加すると、リスト名が「日付 テンプレート名」になる', () async {
+    test('初めてテンプレートを使うときは「日付 テンプレート名」を勧め、指定した名前に変える', () async {
       SharedPreferences.setMockInitialValues({});
-      final store = AppStore(clock: () => DateTime(2026, 12, 19));
+      final store = AppStore(clock: () => DateTime(2026, 1, 5));
       await store.load();
       store.addItem('自分で足したもの', store.defaultCategoryId);
       final ski = store.templates.firstWhere((t) => t.name == '長野スキー');
 
-      store.addTemplateItems(ski, store.newItemsFromTemplate(ski));
+      expect(store.suggestedChecklistName(ski), '2026/01/05 長野スキー');
+      store.addTemplateItems(
+        store.newItemsFromTemplate(ski),
+        checklistName: '家族でスキー',
+      );
 
-      expect(store.currentChecklist.name, '2026/12/19 長野スキー');
+      expect(store.currentChecklist.name, '家族でスキー');
     });
 
-    test('テンプレートから追加済みの持ち物があれば、リスト名は変えない', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = AppStore(clock: () => DateTime(2026, 1, 5));
-      await store.load();
-      final template = domestic(store);
-      store.addTemplateItems(template, template.items.take(2).toList());
-      expect(store.currentChecklist.name, '2026/01/05 国内旅行');
+    test('テンプレートから追加済みの持ち物があれば、名前を勧めず、リスト名も変えない', () async {
+      final store = await loadedStore();
+      store.addTemplateItems(
+        domestic(store).items.take(2).toList(),
+        checklistName: '冬の旅行',
+      );
 
-      store.renameChecklist(store.currentChecklist, '冬の旅行');
       final ski = store.templates.firstWhere((t) => t.name == '長野スキー');
-      expect(store.checklistNameForTemplate(ski), isNull);
-      store.addTemplateItems(ski, store.newItemsFromTemplate(ski));
+      expect(store.suggestedChecklistName(ski), isNull);
+      store.addTemplateItems(store.newItemsFromTemplate(ski));
 
       expect(store.currentChecklist.name, '冬の旅行');
     });

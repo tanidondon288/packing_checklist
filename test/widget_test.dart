@@ -744,7 +744,7 @@ void main() {
       expectInOrder(tester, ['貴重品', '財布', '現金']);
     });
 
-    testWidgets('初めてテンプレートから追加すると、リスト名が「日付 テンプレート名」になる', (tester) async {
+    testWidgets('初めて追加するときは、リスト名に「日付 テンプレート名」が入っている', (tester) async {
       final now = DateTime.now();
       String two(int value) => value.toString().padLeft(2, '0');
       final expectedName =
@@ -752,15 +752,36 @@ void main() {
       await startApp(tester);
 
       await openTemplate(tester);
-      // 確認の画面で、新しい名前を知らせる。
-      expect(
-        find.textContaining('チェックリストの名前は「$expectedName」になります'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(TextField, expectedName), findsOneWidget);
       await tester.tap(find.text('追加する'));
       await tester.pumpAndSettle();
 
       expect(checklistTitle(expectedName), findsOneWidget);
+    });
+
+    testWidgets('初めて追加するときにリスト名を自分で決められ、2回目は聞かない', (tester) async {
+      await startApp(tester);
+
+      await openTemplate(tester);
+      // 名前を消したままでは追加できない。
+      await tester.tap(find.byTooltip('名前を消す'));
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+      expect(find.text('名前を入力してください'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '家族で北海道');
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+      expect(checklistTitle('家族で北海道'), findsOneWidget);
+
+      await tapScreenMenu(tester, 'テンプレートから追加');
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('長野スキー'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('追加する'));
+      await tester.pumpAndSettle();
+      expect(checklistTitle('家族で北海道'), findsOneWidget);
     });
 
     testWidgets('キャンセルすると何も追加しない', (tester) async {
