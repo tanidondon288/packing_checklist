@@ -29,7 +29,7 @@ class ChecklistScreen extends StatefulWidget {
 enum _MenuAction { rename, delete }
 
 /// 画面右上の「⋮」メニューの選択肢。
-enum _ScreenAction { addFromTemplate, select, checkAll, uncheckAll, deleteAll }
+enum _ScreenAction { addFromTemplate, select, uncheckAll }
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
   AppStore get _store => widget.store;
@@ -173,49 +173,33 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _store.uncheckAll();
   }
 
-  Future<void> _checkAll(int uncheckedCount) async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'チェックを一括で付ける',
-      message: '未チェックの $uncheckedCount 個にチェックを付けます。よろしいですか？',
-      confirmLabel: 'チェックする',
-    );
-    if (!confirmed) return;
-
-    // 「未チェック」の表示中でも、1件ずつチェックしたときと同じく、すぐには隠さない。
-    if (_store.showUncheckedOnly) {
-      _checkedWhileFiltered.addAll(
-        _store.currentChecklist.items
-            .where((item) => !item.isChecked)
-            .map((item) => item.id),
-      );
-    }
-    _store.checkAll();
-  }
-
-  Future<void> _deleteAllItems(int itemCount) async {
-    final checklist = _store.currentChecklist;
-    final confirmed = await confirmAction(
-      context,
-      title: 'すべての持ち物を削除',
-      message:
-          '「${checklist.name}」の持ち物 $itemCount 個をすべて削除します。'
-          '元に戻せません。よろしいですか？',
-      confirmLabel: '削除する',
-    );
-    if (!confirmed) return;
-
-    _checkedWhileFiltered.clear();
-    _store.deleteAllItems();
-  }
-
   // ---------- テンプレートから追加 ----------
 
   /// 使うテンプレートを選ぶ。1つしかなければ、それをそのまま使う。
+  ///
+  /// 使えるテンプレートがないときや、選んだものが空のときは、メッセージを出して null を返す。
   Future<PackingTemplate?> _chooseTemplate() async {
     final templates = _store.templates;
-    if (templates.length == 1) return templates.single;
+    if (templates.isEmpty) {
+      _showMessage('テンプレートがありません。メニューの「テンプレートの編集」から作成できます。');
+      return null;
+    }
 
+    final template = templates.length == 1
+        ? templates.single
+        : await _showTemplatePicker(templates);
+    if (template == null || !mounted) return null;
+
+    if (template.items.isEmpty) {
+      _showMessage('「${template.name}」には持ち物がありません');
+      return null;
+    }
+    return template;
+  }
+
+  Future<PackingTemplate?> _showTemplatePicker(
+    List<PackingTemplate> templates,
+  ) {
     return showDialog<PackingTemplate>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -235,18 +219,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   }
 
   Future<void> _addFromTemplate() async {
-    if (_store.templates.isEmpty) {
-      _showMessage('テンプレートがありません。メニューの「テンプレートの編集」から作成できます。');
-      return;
-    }
-
     final template = await _chooseTemplate();
     if (template == null || !mounted) return;
 
-    if (template.items.isEmpty) {
-      _showMessage('「${template.name}」には持ち物がありません');
-      return;
-    }
     // 同じ名前の持ち物がすでにあれば、追加しない。
     final newItems = _store.newItemsFromTemplate(template);
     if (newItems.isEmpty) {
@@ -291,6 +266,29 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
     _checkedWhileFiltered.clear();
     _store.addChecklist(name);
+  }
+
+  /// テンプレートを選び、その持ち物が入った新しいチェックリストを作る。
+  Future<void> _addChecklistFromTemplate() async {
+    _closeDrawer();
+    final template = await _chooseTemplate();
+    if (template == null || !mounted) return;
+
+    final result = await showDialog<AddTemplateResult>(
+      context: context,
+      builder: (context) => AddTemplateDialog(
+        templateName: template.name,
+        itemNames: template.items.map((item) => item.name).toList(),
+        skippedCount: 0,
+        suggestedName: _store.datedNameOf(template),
+        confirmLabel: '作成',
+      ),
+    );
+    final name = result?.checklistName;
+    if (name == null) return;
+
+    _checkedWhileFiltered.clear();
+    _store.addChecklistFromTemplate(name, template);
   }
 
   Future<void> _renameChecklist(Checklist checklist) async {
@@ -378,6 +376,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               title: const Text('新しいチェックリスト'),
               onTap: _addChecklist,
             ),
+            ListTile(
+              leading: const Icon(Icons.playlist_add),
+              title: const Text('テンプレートから作成'),
+              onTap: _addChecklistFromTemplate,
+            ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.label_outline),
@@ -428,12 +431,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                         _addFromTemplate();
                       case _ScreenAction.select:
                         _startSelecting();
-                      case _ScreenAction.checkAll:
-                        _checkAll(items.length - checkedCount);
                       case _ScreenAction.uncheckAll:
                         _uncheckAll(checkedCount);
-                      case _ScreenAction.deleteAll:
-                        _deleteAllItems(items.length);
                     }
                   },
                   itemBuilder: (context) => [
@@ -447,19 +446,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                       child: const Text('選択（削除・カテゴリ変更）'),
                     ),
                     PopupMenuItem(
-                      value: _ScreenAction.checkAll,
-                      enabled: checkedCount < items.length,
-                      child: const Text('チェックを一括で付ける'),
-                    ),
-                    PopupMenuItem(
                       value: _ScreenAction.uncheckAll,
                       enabled: checkedCount > 0,
                       child: const Text('チェックを一括解除'),
-                    ),
-                    PopupMenuItem(
-                      value: _ScreenAction.deleteAll,
-                      enabled: items.isNotEmpty,
-                      child: const Text('すべての持ち物を削除'),
                     ),
                   ],
                 ),

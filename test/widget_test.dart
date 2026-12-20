@@ -489,94 +489,20 @@ void main() {
     expect(uncheckAll.enabled, isFalse);
   });
 
-  group('一括チェックと全削除', () {
-    /// 右上の「⋮」メニューを開き、[label] が押せる状態かを返す。メニューは閉じる。
-    Future<bool> isMenuEnabled(WidgetTester tester, String label) async {
-      await tester.tap(find.byTooltip('その他の操作'));
-      await tester.pumpAndSettle();
-      final item = tester.widget<PopupMenuItem<Object?>>(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
-        ),
-      );
-      await tester.tapAt(const Offset(10, 500));
-      await tester.pumpAndSettle();
-      return item.enabled;
-    }
+  testWidgets('右上のメニューは、テンプレート・選択・一括解除の3つだけ', (tester) async {
+    await startApp(tester);
+    await tester.tap(find.byTooltip('その他の操作'));
+    await tester.pumpAndSettle();
 
-    testWidgets('確認してから、すべての持ち物にチェックを付ける', (tester) async {
-      await startApp(tester);
-      await addItem(tester, '財布');
-      await addItem(tester, '現金');
-      await checkItem(tester, '財布');
-      await tester.pump();
-
-      await tapScreenMenu(tester, 'チェックを一括で付ける');
-      await tester.pumpAndSettle();
-      expect(find.textContaining('未チェックの 1 個'), findsOneWidget);
-      await tester.tap(find.text('キャンセル'));
-      await tester.pumpAndSettle();
-      expect(find.text('1 / 2 個 完了'), findsOneWidget);
-
-      await tapScreenMenu(tester, 'チェックを一括で付ける');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('チェックする'));
-      await tester.pumpAndSettle();
-      expect(find.text('2 / 2 個 完了'), findsOneWidget);
-    });
-
-    testWidgets('すべてチェック済みのときと、持ち物がないときは押せない', (tester) async {
-      await startApp(tester);
-      expect(await isMenuEnabled(tester, 'チェックを一括で付ける'), isFalse);
-      expect(await isMenuEnabled(tester, 'すべての持ち物を削除'), isFalse);
-
-      await addItem(tester, '財布');
-      expect(await isMenuEnabled(tester, 'チェックを一括で付ける'), isTrue);
-      expect(await isMenuEnabled(tester, 'すべての持ち物を削除'), isTrue);
-
-      await checkItem(tester, '財布');
-      await tester.pump();
-      expect(await isMenuEnabled(tester, 'チェックを一括で付ける'), isFalse);
-    });
-
-    testWidgets('「未チェック」の表示で一括チェックしても、すぐには隠さない', (tester) async {
-      await startApp(tester);
-      await addItem(tester, '財布');
-      await addItem(tester, '現金');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'すべて'));
-      await tester.pumpAndSettle();
-
-      await tapScreenMenu(tester, 'チェックを一括で付ける');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('チェックする'));
-      await tester.pumpAndSettle();
-
-      expect(find.widgetWithText(ListTile, '財布'), findsOneWidget);
-      expect(find.widgetWithText(ListTile, '現金'), findsOneWidget);
-      expect(find.text('2 / 2 個 完了'), findsOneWidget);
-    });
-
-    testWidgets('確認してから、表示中のリストの持ち物をすべて削除する', (tester) async {
-      await startApp(tester);
-      await addItem(tester, '財布');
-      await addItem(tester, '現金');
-
-      await tapScreenMenu(tester, 'すべての持ち物を削除');
-      await tester.pumpAndSettle();
-      expect(find.textContaining('持ち物 2 個をすべて削除'), findsOneWidget);
-      await tester.tap(find.text('キャンセル'));
-      await tester.pumpAndSettle();
-      expect(find.text('0 / 2 個 完了'), findsOneWidget);
-
-      await tapScreenMenu(tester, 'すべての持ち物を削除');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('削除する'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('持ち物はまだありません'), findsOneWidget);
-      // チェックリスト自体は残る。
-      expect(checklistTitle('持ち物リスト'), findsOneWidget);
-    });
+    final labels = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data);
+    expect(labels, ['テンプレートから追加', '選択（削除・カテゴリ変更）', 'チェックを一括解除']);
   });
 
   testWidgets('一括解除は確認してからチェックを外す', (tester) async {
@@ -923,6 +849,43 @@ void main() {
       await openFromDrawer(tester, '持ち物リスト');
       expect(checklistTitle('持ち物リスト'), findsOneWidget);
       expect(find.text('財布'), findsOneWidget);
+    });
+
+    testWidgets('テンプレートから新しいチェックリストを作れ、元のリストは変わらない', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+
+      await openFromDrawer(tester, 'テンプレートから作成');
+      await tester.tap(find.textContaining('長野スキー'));
+      await tester.pumpAndSettle();
+      // 名前の欄には「日付 テンプレート名」が入っている。
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, endsWith(' 長野スキー'));
+      await enterName(tester, '家族でスキー', '作成');
+
+      final ski = sampleTemplates.firstWhere((t) => t.name == '長野スキー');
+      final count = ski.items.values.expand((names) => names).length;
+      expect(checklistTitle('家族でスキー'), findsOneWidget);
+      expect(find.text('0 / $count 個 完了'), findsOneWidget);
+
+      await openFromDrawer(tester, '持ち物リスト');
+      expect(checklistTitle('持ち物リスト'), findsOneWidget);
+      expect(find.text('財布'), findsOneWidget);
+      expect(find.text('0 / 1 個 完了'), findsOneWidget);
+    });
+
+    testWidgets('テンプレートから作成をキャンセルすると、チェックリストは増えない', (tester) async {
+      await startApp(tester);
+
+      await openFromDrawer(tester, 'テンプレートから作成');
+      await tester.tap(find.textContaining('長野スキー'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(checklistTitle('持ち物リスト'), findsOneWidget);
+      await openDrawer(tester);
+      expect(find.byTooltip('チェックリストのメニュー'), findsOneWidget);
     });
 
     testWidgets('チェックリストの名前を変えられ、削除すると別のリストになる', (tester) async {
