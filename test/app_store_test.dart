@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:packing_checklist/data/app_store.dart';
-import 'package:packing_checklist/models/app_data.dart';
 import 'package:packing_checklist/data/domestic_template.dart';
+import 'package:packing_checklist/models/app_data.dart';
 import 'package:packing_checklist/models/item_category.dart';
 import 'package:packing_checklist/models/packing_template.dart';
 import 'package:packing_checklist/theme/app_theme.dart';
@@ -115,7 +115,8 @@ void main() {
 
       // 国内旅行のカテゴリ4つだけにすると、自動で最初の4色を使うので、5番目の色になる。
       store.deleteCategories([
-        for (final name in ['スキー用品', '車', '仕事']) categoryNamed(store, name),
+        for (final category in List.of(store.categories))
+          if (!domesticTemplateItems.containsKey(category.name)) category,
       ]);
       final suggested = suggestedColorKey(
         categories: store.categories,

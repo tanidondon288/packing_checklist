@@ -27,7 +27,7 @@ class AppData {
   ///
   /// 保存データの版がこれより古ければ、まだないテンプレートを1度だけ追加する。
   /// 追加したあとに削除したテンプレートが、また増えることはない。
-  static const int currentSampleTemplatesVersion = 1;
+  static const int currentSampleTemplatesVersion = 2;
 
   /// 初めて起動したときのデータ。
   ///
@@ -97,7 +97,7 @@ class AppData {
     'sampleTemplatesVersion': sampleTemplatesVersion,
   };
 
-  /// [sampleTemplates] のうち、同じ名前のテンプレートがまだないものを追加する。
+  /// [sampleTemplates] のうち、保存データの版より新しく、同じ名前がまだないものを追加する。
   ///
   /// 持ち物のカテゴリは名前が同じものを使い、なければ「未分類」の手前に作る。
   void _addSampleTemplates() {
@@ -118,9 +118,12 @@ class AppData {
       return category;
     }
 
+    final savedVersion = sampleTemplatesVersion;
     final existingNames = templates.map((template) => template.name).toSet();
     for (final sample in sampleTemplates) {
       if (existingNames.contains(sample.name)) continue;
+      // 保存データの版の時点ですでにあったテンプレートは、削除されていても足さない。
+      if ((sampleTemplateAddedIn[sample.name] ?? 1) <= savedVersion) continue;
       templates.add(
         PackingTemplate(
           name: sample.name,
