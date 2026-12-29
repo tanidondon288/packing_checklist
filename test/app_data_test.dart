@@ -181,4 +181,44 @@ void main() {
       expect(wallet.isChecked, isTrue);
     });
   });
+  group('あとから増やしたテンプレート', () {
+    /// 版 1 で保存されたデータを再現する。[keep] 以外のテンプレートは削除済みにする。
+    AppData savedAtVersion1({required Set<String> keep}) {
+      final json = AppData.initial().toJson();
+      json['sampleTemplatesVersion'] = 1;
+      json['templates'] = (json['templates'] as List)
+          .where((template) => keep.contains(template['name']))
+          .toList();
+      return AppData.fromJson(
+        jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+      );
+    }
+
+    test('古い版のデータには「スキー」だけを最後に足し、削除済みのものは戻さない', () {
+      final data = savedAtVersion1(keep: {'長野スキー', '出張'});
+
+      expect(data.templates.map((template) => template.name), [
+        '長野スキー',
+        '出張',
+        'スキー',
+      ]);
+      expect(
+        data.sampleTemplatesVersion,
+        AppData.currentSampleTemplatesVersion,
+      );
+    });
+
+    test('今の版で「スキー」を削除しても、開き直して戻ることはない', () {
+      final data = AppData.initial();
+      data.templates.removeWhere((template) => template.name == 'スキー');
+
+      final reloaded = AppData.fromJson(
+        jsonDecode(jsonEncode(data.toJson())) as Map<String, dynamic>,
+      );
+      expect(
+        reloaded.templates.map((template) => template.name),
+        isNot(contains('スキー')),
+      );
+    });
+  });
 }

@@ -100,12 +100,14 @@ Future<void> pickCategoryInline(
   }
   await tester.tap(find.byIcon(Icons.arrow_drop_down));
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(CheckedPopupMenuItem<String>),
-      matching: find.text(category),
-    ),
+  final option = find.ancestor(
+    of: find.text(category),
+    matching: find.byType(CheckedPopupMenuItem<String>),
   );
+  // カテゴリが多いとメニューが画面に収まらないので、見える位置まで動かしてから押す。
+  await tester.ensureVisible(option);
+  await tester.pumpAndSettle();
+  await tester.tap(option);
   await tester.pumpAndSettle();
 }
 
@@ -1068,14 +1070,18 @@ void main() {
       await openFromDrawer(tester, 'カテゴリの編集');
       await startSelecting(tester, '選択（削除）');
 
+      await tester.scrollUntilVisible(find.text('未分類'), 200);
       await tester.tap(find.text('未分類'));
       await tester.pump();
       expect(find.text('0 件選択'), findsOneWidget);
 
       await tester.tap(find.text('すべて選択'));
       await tester.pump();
-      // 初期のカテゴリは8つで、そのうち「未分類」以外の7つが選ばれる。
-      expect(find.text('7 件選択'), findsOneWidget);
+      // 「未分類」以外の、テンプレートのカテゴリがすべて選ばれる。
+      final count = {
+        for (final sample in sampleTemplates) ...sample.items.keys,
+      }.length;
+      expect(find.text('$count 件選択'), findsOneWidget);
     });
 
     testWidgets('テンプレートを選んで削除できる', (tester) async {
