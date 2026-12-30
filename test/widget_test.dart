@@ -504,7 +504,7 @@ void main() {
           ),
         )
         .map((text) => text.data);
-    expect(labels, ['テンプレートから追加', '選択（削除・カテゴリ変更）', 'チェックを一括解除']);
+    expect(labels, ['テンプレートから追加', 'テンプレートとして保存', '選択（削除・カテゴリ変更）', 'チェックを一括解除']);
   });
 
   testWidgets('一括解除は確認してからチェックを外す', (tester) async {
@@ -888,6 +888,55 @@ void main() {
       expect(checklistTitle('持ち物リスト'), findsOneWidget);
       await openDrawer(tester);
       expect(find.byTooltip('チェックリストのメニュー'), findsOneWidget);
+    });
+
+    testWidgets('チェックリストをテンプレートとして保存でき、同じ名前は断る', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+      await addItem(tester, 'タオル', category: '洗面用具');
+      await checkItem(tester, '財布');
+      await tester.pump();
+
+      // 名前の欄には、チェックリストの名前が入っている。
+      await tapScreenMenu(tester, 'テンプレートとして保存');
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, '持ち物リスト');
+
+      await enterName(tester, '国内旅行', '保存');
+      expect(find.text('同じ名前のテンプレートがあります'), findsOneWidget);
+      await enterName(tester, '日帰り', '保存');
+      expect(find.text('テンプレート「日帰り」を作りました（2 個）'), findsOneWidget);
+      // お知らせが消えるのを待つ（下の行に重なって押せないため）。
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await openFromDrawer(tester, 'テンプレートの編集');
+      final row = find.widgetWithText(ListTile, '日帰り');
+      await tester.scrollUntilVisible(row, 200);
+      // 一覧の最後まで動かし、右下の＋ボタンに重ならないようにする。
+      await tester.drag(
+        find.byType(ReorderableListView),
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+      await openTemplateContents(tester, '日帰り');
+      await tester.pumpAndSettle();
+      expectInOrder(tester, ['貴重品', '財布', '洗面用具', 'タオル']);
+    });
+
+    testWidgets('持ち物がないときは、テンプレートとして保存できない', (tester) async {
+      await startApp(tester);
+      await tester.tap(find.byTooltip('その他の操作'));
+      await tester.pumpAndSettle();
+
+      final item = tester.widget<PopupMenuItem<Object?>>(
+        find.ancestor(
+          of: find.text('テンプレートとして保存'),
+          matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+        ),
+      );
+      expect(item.enabled, isFalse);
     });
 
     testWidgets('チェックリストの名前を変えられ、削除すると別のリストになる', (tester) async {
