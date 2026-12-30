@@ -29,7 +29,7 @@ class ChecklistScreen extends StatefulWidget {
 enum _MenuAction { rename, delete }
 
 /// 画面右上の「⋮」メニューの選択肢。
-enum _ScreenAction { addFromTemplate, select, uncheckAll }
+enum _ScreenAction { addFromTemplate, saveAsTemplate, select, uncheckAll }
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
   AppStore get _store => widget.store;
@@ -244,6 +244,26 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _store.addTemplateItems(newItems, checklistName: result.checklistName);
   }
 
+  /// 表示中のチェックリストの持ち物を、新しいテンプレートとして保存する。
+  Future<void> _saveAsTemplate() async {
+    final checklist = _store.currentChecklist;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => NameDialog(
+        title: 'テンプレートとして保存',
+        label: 'テンプレートの名前',
+        confirmLabel: '保存',
+        initialName: checklist.name,
+        validate: (name) =>
+            _store.isTemplateNameTaken(name) ? '同じ名前のテンプレートがあります' : null,
+      ),
+    );
+    if (name == null) return;
+
+    final template = _store.addTemplateFromChecklist(name);
+    _showMessage('テンプレート「${template.name}」を作りました（${template.items.length} 個）');
+  }
+
   // ---------- チェックリストの管理（メニュー） ----------
 
   /// メニューを閉じる。メニューから別の画面やダイアログを開く前に呼ぶ。
@@ -429,6 +449,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     switch (action) {
                       case _ScreenAction.addFromTemplate:
                         _addFromTemplate();
+                      case _ScreenAction.saveAsTemplate:
+                        _saveAsTemplate();
                       case _ScreenAction.select:
                         _startSelecting();
                       case _ScreenAction.uncheckAll:
@@ -439,6 +461,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     const PopupMenuItem(
                       value: _ScreenAction.addFromTemplate,
                       child: Text('テンプレートから追加'),
+                    ),
+                    PopupMenuItem(
+                      value: _ScreenAction.saveAsTemplate,
+                      enabled: items.isNotEmpty,
+                      child: const Text('テンプレートとして保存'),
                     ),
                     PopupMenuItem(
                       value: _ScreenAction.select,

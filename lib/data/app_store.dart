@@ -334,6 +334,25 @@ class AppStore extends ChangeNotifier {
     return template;
   }
 
+  /// 表示中のチェックリストの持ち物（名前とカテゴリ）から、テンプレートを作る。
+  /// チェックの状態は写さない。
+  PackingTemplate addTemplateFromChecklist(String name) {
+    final template = PackingTemplate(
+      name: name,
+      items: [
+        for (final item in currentChecklist.items)
+          TemplateItem(name: item.name, categoryId: item.categoryId),
+      ],
+    );
+    templates.add(template);
+    _changed();
+    return template;
+  }
+
+  /// 同じ名前のテンプレートがあるかどうか。
+  bool isTemplateNameTaken(String name) =>
+      templates.any((template) => template.name == name);
+
   void renameTemplate(PackingTemplate template, String name) {
     template.name = name;
     _changed();

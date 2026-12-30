@@ -304,6 +304,25 @@ void main() {
       expect(reloaded.currentChecklist.items.length, template.items.length);
     });
 
+    test('チェックリストから、名前とカテゴリだけを写したテンプレートを作る', () async {
+      final store = await loadedStore();
+      final valuables = categoryNamed(store, '貴重品').id;
+      store.addItem('財布', valuables);
+      store.addItem('メモ', store.defaultCategoryId);
+      store.setChecked(store.currentChecklist.items.first, true);
+
+      expect(store.isTemplateNameTaken('週末'), isFalse);
+      final template = store.addTemplateFromChecklist('週末');
+
+      expect(store.templates.last, template);
+      expect(store.isTemplateNameTaken('週末'), isTrue);
+      expect(template.items.map((item) => item.name), ['財布', 'メモ']);
+      expect(template.items.first.categoryId, valuables);
+      // あとからチェックリストを変えても、テンプレートは変わらない。
+      store.renameItem(store.currentChecklist.items.first, '長財布');
+      expect(template.items.first.name, '財布');
+    });
+
     test('テンプレートを並び替えられる', () async {
       final store = await loadedStore();
       final original = List.of(store.templates);
