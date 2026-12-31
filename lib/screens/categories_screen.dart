@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/item_category.dart';
+import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
 import '../widgets/category_color_picker.dart';
 import '../widgets/grouped_item_list.dart';
@@ -174,37 +175,39 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       ),
                     ],
                   ),
-            body: ReorderableListView.builder(
-              // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
-              padding: const EdgeInsets.only(bottom: 88),
-              // 並び替えは行の長押しで行う。標準のつまみは出さない。
-              buildDefaultDragHandles: false,
-              header: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  _isSelecting
-                      ? '削除するカテゴリを選んでください。「未分類」は削除できません。'
-                      : '名前をタップすると変更、長押しすると並び替えができます。'
-                            'この順番で見出しが並びます。',
+            body: DesignBackground(
+              child: ReorderableListView.builder(
+                // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
+                padding: const EdgeInsets.only(bottom: 88),
+                // 並び替えは行の長押しで行う。標準のつまみは出さない。
+                buildDefaultDragHandles: false,
+                header: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    _isSelecting
+                        ? '削除するカテゴリを選んでください。「未分類」は削除できません。'
+                        : '名前をタップすると変更、長押しすると並び替えができます。'
+                              'この順番で見出しが並びます。',
+                  ),
                 ),
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  final category = categories[index];
+                  final tile = CardSegment(
+                    isFirst: index == 0,
+                    isLast: index == categories.length - 1,
+                    child: _buildTile(category),
+                  );
+                  return _isSelecting
+                      ? KeyedSubtree(key: ValueKey(category.id), child: tile)
+                      : QuickLongPressDragListener(
+                          key: ValueKey(category.id),
+                          index: index,
+                          child: tile,
+                        );
+                },
+                onReorder: _store.reorderCategories,
               ),
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                final tile = CardSegment(
-                  isFirst: index == 0,
-                  isLast: index == categories.length - 1,
-                  child: _buildTile(category),
-                );
-                return _isSelecting
-                    ? KeyedSubtree(key: ValueKey(category.id), child: tile)
-                    : QuickLongPressDragListener(
-                        key: ValueKey(category.id),
-                        index: index,
-                        child: tile,
-                      );
-              },
-              onReorder: _store.reorderCategories,
             ),
             floatingActionButton: _isSelecting
                 ? null
@@ -261,7 +264,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       leading: IconButton(
         tooltip: '色を変更',
         onPressed: () => _changeColor(category, colorKey),
-        icon: CategoryColorDot(colors: categoryPalette[colorKey]!),
+        icon: CategoryColorDot(
+          colors: categoryPaletteOf(AppDesign.of(context))[colorKey]!,
+        ),
       ),
       title: InlineNameEditor(
         name: category.name,

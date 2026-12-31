@@ -6,7 +6,7 @@ import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_design.dart';
 import '../widgets/selection_mode.dart';
 import '../widgets/swipe_action_row.dart';
 
@@ -78,7 +78,7 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
     SwipeAction(
       label: 'カテゴリ',
       icon: Icons.folder_outlined,
-      color: AppColors.secondary,
+      color: AppDesign.of(context).secondary,
       onPressed: () => _changeCategoryOf(item),
     ),
     SwipeAction(
@@ -235,37 +235,39 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
                       ),
                     ],
                   ),
-            body: items.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'このテンプレートには持ち物がありません。\n＋ボタンで追加してください。',
-                        textAlign: TextAlign.center,
+            body: DesignBackground(
+              child: items.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'このテンプレートには持ち物がありません。\n＋ボタンで追加してください。',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
+                    )
+                  : GroupedItemList<TemplateItem>(
+                      categories: _store.categories,
+                      defaultCategoryId: _store.defaultCategoryId,
+                      items: items,
+                      reorderable: !_isSelecting,
+                      headerTrailing: (category) {
+                        final count = items
+                            .where((item) => item.categoryId == category.id)
+                            .length;
+                        return '$count 個';
+                      },
+                      onMove: (item, to) => _store.moveTemplateItem(
+                        _template,
+                        item,
+                        to.categoryId,
+                        after: to.after,
+                        before: to.before,
+                      ),
+                      itemBuilder: _buildItemTile,
+                      swipeActions: _swipeActions,
                     ),
-                  )
-                : GroupedItemList<TemplateItem>(
-                    categories: _store.categories,
-                    defaultCategoryId: _store.defaultCategoryId,
-                    items: items,
-                    reorderable: !_isSelecting,
-                    headerTrailing: (category) {
-                      final count = items
-                          .where((item) => item.categoryId == category.id)
-                          .length;
-                      return '$count 個';
-                    },
-                    onMove: (item, to) => _store.moveTemplateItem(
-                      _template,
-                      item,
-                      to.categoryId,
-                      after: to.after,
-                      before: to.before,
-                    ),
-                    itemBuilder: _buildItemTile,
-                    swipeActions: _swipeActions,
-                  ),
+            ),
             floatingActionButton: _isSelecting
                 ? null
                 : FloatingActionButton(

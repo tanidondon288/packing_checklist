@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/packing_template.dart';
+import '../theme/app_design.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/name_dialog.dart';
@@ -140,51 +141,53 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                       ),
                     ],
                   ),
-            body: templates.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'テンプレートはまだありません。\n＋ボタンで作成してください。',
-                        textAlign: TextAlign.center,
+            body: DesignBackground(
+              child: templates.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'テンプレートはまだありません。\n＋ボタンで作成してください。',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    ),
-                  )
-                : ReorderableListView.builder(
-                    padding: const EdgeInsets.only(bottom: 88),
-                    // 並び替えは行の長押しで行う。標準のつまみは出さない。
-                    buildDefaultDragHandles: false,
-                    header: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Text(
-                        _isSelecting
-                            ? '削除するテンプレートを選んでください。'
-                            : '名前をタップすると名前を変更、それ以外の場所か「＞」で中身を編集できます。'
-                                  '長押しすると並び順を変えられます。',
+                    )
+                  : ReorderableListView.builder(
+                      padding: const EdgeInsets.only(bottom: 88),
+                      // 並び替えは行の長押しで行う。標準のつまみは出さない。
+                      buildDefaultDragHandles: false,
+                      header: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          _isSelecting
+                              ? '削除するテンプレートを選んでください。'
+                              : '名前をタップすると名前を変更、それ以外の場所か「＞」で中身を編集できます。'
+                                    '長押しすると並び順を変えられます。',
+                        ),
                       ),
+                      itemCount: templates.length,
+                      itemBuilder: (context, index) {
+                        final template = templates[index];
+                        final tile = CardSegment(
+                          isFirst: index == 0,
+                          isLast: index == templates.length - 1,
+                          dividerIndent: 16,
+                          child: _buildTile(template),
+                        );
+                        return _isSelecting
+                            ? KeyedSubtree(
+                                key: ValueKey(template.id),
+                                child: tile,
+                              )
+                            : QuickLongPressDragListener(
+                                key: ValueKey(template.id),
+                                index: index,
+                                child: tile,
+                              );
+                      },
+                      onReorder: _store.reorderTemplates,
                     ),
-                    itemCount: templates.length,
-                    itemBuilder: (context, index) {
-                      final template = templates[index];
-                      final tile = CardSegment(
-                        isFirst: index == 0,
-                        isLast: index == templates.length - 1,
-                        dividerIndent: 16,
-                        child: _buildTile(template),
-                      );
-                      return _isSelecting
-                          ? KeyedSubtree(
-                              key: ValueKey(template.id),
-                              child: tile,
-                            )
-                          : QuickLongPressDragListener(
-                              key: ValueKey(template.id),
-                              index: index,
-                              child: tile,
-                            );
-                    },
-                    onReorder: _store.reorderTemplates,
-                  ),
+            ),
             floatingActionButton: _isSelecting
                 ? null
                 : FloatingActionButton(

@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:packing_checklist/data/app_store.dart';
+import 'package:packing_checklist/main.dart';
+import 'package:packing_checklist/models/app_design_id.dart';
+import 'package:packing_checklist/screens/checklist_screen.dart';
+import 'package:packing_checklist/theme/app_design.dart';
+import 'package:packing_checklist/theme/app_theme.dart';
+
+/// 2色の明るさの比。4.5 以上が、文字の読みやすさの目安。
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance() + 0.05;
+  final lb = b.computeLuminance() + 0.05;
+  return la > lb ? la / lb : lb / la;
+}
+
+Future<void> startApp(WidgetTester tester) async {
+  // iPhone と同じくらいの大きさの画面にする。
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const PackingChecklistApp());
+  await tester.pumpAndSettle();
+}
+
+Future<void> chooseDesign(WidgetTester tester, AppDesignId id) async {
+  await tester.tap(find.byIcon(Icons.menu));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('デザインの変更'));
+  await tester.pumpAndSettle();
+  final option = find.text(id.label);
+  await tester.scrollUntilVisible(
+    option,
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+}
+
+AppDesign currentDesign(WidgetTester tester) =>
+    AppDesign.of(tester.element(find.byType(ChecklistScreen)));
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('知らないデザイン名や、デザインのない古いデータでは「シンプル」になる', () {
+    expect(AppDesignId.fromName(null), AppDesignId.simple);
+    expect(AppDesignId.fromName('unknown'), AppDesignId.simple);
+    expect(AppDesignId.fromName('dark'), AppDesignId.dark);
+  });
+
+  test('選んだデザインを保存し、読み込み直しても残る', () async {
+    final store = AppStore();
+    await store.load();
+    expect(store.designId, AppDesignId.simple);
+    store.setDesign(AppDesignId.note);
+    await pumpEventQueue();
+
+    final reloaded = AppStore();
+    await reloaded.load();
+    expect(reloaded.designId, AppDesignId.note);
+  });
+
+  for (final id in AppDesignId.values) {
+    test('${id.label}: 文字とカテゴリの色が読みやすい', () {
+      final design = AppDesign.byId(id);
+      final pairs = {
+        '文字': (design.ink, design.background),
+        'カードの文字': (design.ink, design.card),
+        'ボタンの文字': (design.primary, design.card),
+        '塗りつぶしたボタンの文字': (design.onPrimary, design.primary),
+        '＋ボタン': (design.onFab, design.fab),
+        // 「シンプル」の補足の文字は、以前からの薄いグレーのままにする。
+        if (id != AppDesignId.simple) ...{
+          '補足': (design.secondary, design.background),
+          'カードの補足': (design.secondary, design.card),
+          '進み具合0%': (design.progressColor(0), design.background),
+          '進み具合50%': (design.progressColor(0.5), design.background),
+          '完了': (design.complete, design.background),
+        },
+      };
+      for (final MapEntry(:key, value: (a, b)) in pairs.entries) {
+        expect(contrast(a, b), greaterThanOrEqualTo(4.5), reason: key);
+      }
+
+      final palette = categoryPaletteOf(design);
+      expect(palette.keys, orderedEquals(categoryPalette.keys));
+      expect(palette.values.toSet(), hasLength(categoryPalette.length));
+      for (final MapEntry(:key, value: colors) in palette.entries) {
+        expect(
+          contrast(colors.background, colors.foreground),
+          greaterThanOrEqualTo(4.5),
+          reason: key,
+        );
+      }
+    });
+
+    testWidgets('${id.label}: 選ぶとすぐに適用され、主な画面を表示できる', (tester) async {
+      await startApp(tester);
+      await chooseDesign(tester, id);
+      expect(currentDesign(tester), same(AppDesign.byId(id)));
+
+      // テンプレートから追加して、一覧を表示する。
+      await tester.tap(find.byTooltip('その他の操作'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('テンプレートから追加'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('持ち物を追加'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '傘');
+      await tester.tap(find.text('追加'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+
+      for (final screen in ['カテゴリの編集', 'テンプレートの編集']) {
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(screen));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+}

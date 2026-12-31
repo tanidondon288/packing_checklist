@@ -5,7 +5,7 @@ import '../data/app_store.dart';
 import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_design.dart';
 import '../widgets/add_template_dialog.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
@@ -15,6 +15,7 @@ import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
 import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
+import 'design_screen.dart';
 import 'templates_screen.dart';
 
 /// 持ち物の一覧画面。表示中のチェックリストの持ち物をカテゴリごとに表示する。
@@ -113,7 +114,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     SwipeAction(
       label: 'カテゴリ',
       icon: Icons.folder_outlined,
-      color: AppColors.secondary,
+      color: AppDesign.of(context).secondary,
       onPressed: () => _changeCategoryOf(item),
     ),
     SwipeAction(
@@ -459,13 +460,18 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               onTap: () =>
                   _openScreen((store) => TemplatesScreen(store: store)),
             ),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('デザインの変更'),
+              onTap: () => _openScreen((store) => DesignScreen(store: store)),
+            ),
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Text(
                 appVersionLabel,
                 key: const ValueKey('app-version'),
-                style: const TextStyle(color: AppColors.secondary),
+                style: TextStyle(color: AppDesign.of(context).secondary),
               ),
             ),
           ],
@@ -608,16 +614,21 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       key: const ValueKey('checklist-title'),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.w700,
-        color: AppColors.ink,
+        color: AppDesign.of(context).ink,
         height: 1.25,
       ),
     );
   }
 
   Widget _buildBody(List<PackingItem> items, int checkedCount) {
+    return DesignBackground(child: _buildBodyContent(items, checkedCount));
+  }
+
+  Widget _buildBodyContent(List<PackingItem> items, int checkedCount) {
+    final design = AppDesign.of(context);
     if (items.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -626,15 +637,15 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: _buildTitle(),
           ),
-          const Expanded(
+          Expanded(
             child: Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
                   '持ち物はまだありません。\n'
                   '＋ボタン、または右上の「⋮」→「テンプレートから追加」で追加してください。',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.secondary),
+                  style: TextStyle(color: design.secondary),
                 ),
               ),
             ),
@@ -662,7 +673,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     const SizedBox(height: 2),
                     Text(
                       '$checkedCount / ${items.length} 個 完了',
-                      style: const TextStyle(color: AppColors.secondary),
+                      style: TextStyle(color: design.secondary),
                     ),
                   ],
                 ),
@@ -679,9 +690,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             width: 128,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.ink,
-                backgroundColor: AppColors.card,
-                side: const BorderSide(color: AppColors.separator),
+                foregroundColor: design.ink,
+                backgroundColor: design.card,
+                side: BorderSide(color: design.frame ?? design.separator),
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),

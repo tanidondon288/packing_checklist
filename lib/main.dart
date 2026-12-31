@@ -33,11 +33,17 @@ class _PackingChecklistAppState extends State<PackingChecklistApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: '持ち物チェック',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      home: ChecklistScreen(store: _store),
+    // デザインを変えたときに、すべての画面の見た目を切り替える。
+    return ListenableBuilder(
+      listenable: _store,
+      child: ChecklistScreen(store: _store),
+      builder: (context, home) => MaterialApp(
+        title: '持ち物チェック',
+        debugShowCheckedModeBanner: false,
+        theme: appThemeOf(_store.designId),
+        themeAnimationStyle: AnimationStyle.noAnimation,
+        home: home,
+      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
 
 /// カテゴリの色を丸で並べ、1つ選ばせる部品。選んでいる色にはチェックを付ける。
@@ -19,7 +20,9 @@ class CategoryColorPicker extends StatelessWidget {
       spacing: 10,
       runSpacing: 10,
       children: [
-        for (final MapEntry(key: key, value: colors) in categoryPalette.entries)
+        for (final MapEntry(key: key, value: colors) in categoryPaletteOf(
+          AppDesign.of(context),
+        ).entries)
           Semantics(
             label: '色 $key',
             selected: key == selectedKey,
@@ -155,7 +158,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 20),
-          const Text('色', style: TextStyle(color: AppColors.secondary)),
+          Text('色', style: TextStyle(color: AppDesign.of(context).secondary)),
           const SizedBox(height: 8),
           CategoryColorPicker(
             selectedKey: _colorKey,
