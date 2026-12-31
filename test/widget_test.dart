@@ -855,6 +855,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('メニューの下にバージョンを表示する', (tester) async {
+      await startApp(tester);
+      await openDrawer(tester);
+
+      // テストでは日付を渡さないので「開発版」になる。
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('app-version')),
+        100,
+      );
+      expect(find.text('Ver.開発版'), findsOneWidget);
+    });
+
     testWidgets('チェックリストを作って切り替えられる', (tester) async {
       await startApp(tester);
       await addItem(tester, '財布');

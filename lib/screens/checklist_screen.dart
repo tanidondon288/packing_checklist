@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_version.dart';
 import '../data/app_store.dart';
 import '../models/checklist.dart';
 import '../models/packing_item.dart';
@@ -413,6 +414,15 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               title: const Text('テンプレートの編集'),
               onTap: () =>
                   _openScreen((store) => TemplatesScreen(store: store)),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Text(
+                appVersionLabel,
+                key: const ValueKey('app-version'),
+                style: const TextStyle(color: AppColors.secondary),
+              ),
             ),
           ],
         ),
