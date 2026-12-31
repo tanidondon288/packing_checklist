@@ -474,6 +474,104 @@ void main() {
     });
   });
 
+  group('行のスワイプ', () {
+    /// [text] の行を左にスワイプして、ボタンを出す。
+    Future<void> swipeLeft(WidgetTester tester, String text) async {
+      await tester.drag(find.text(text), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+    }
+
+    /// スワイプで出てきたボタン。
+    Finder swipeButton(String label) =>
+        find.widgetWithText(InkWell, label).hitTestable();
+
+    testWidgets('左にスワイプすると「カテゴリ」と「削除」が出る', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+      expect(swipeButton('削除'), findsNothing);
+
+      await swipeLeft(tester, '財布');
+      expect(swipeButton('カテゴリ'), findsOneWidget);
+      expect(swipeButton('削除'), findsOneWidget);
+    });
+
+    testWidgets('スワイプで削除し、「元に戻す」で同じ位置に戻せる', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+      await addItem(tester, '現金', category: '貴重品');
+
+      await swipeLeft(tester, '財布');
+      await tester.tap(swipeButton('削除'));
+      await tester.pumpAndSettle();
+      expect(find.text('財布'), findsNothing);
+      expect(find.text('「財布」を削除しました'), findsOneWidget);
+
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      expectInOrder(tester, ['貴重品', '財布', '現金']);
+    });
+
+    testWidgets('スワイプでカテゴリを変えられる', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布', category: '貴重品');
+
+      await swipeLeft(tester, '財布');
+      await tester.tap(swipeButton('カテゴリ'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('その他'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expectInOrder(tester, ['その他', '財布']);
+      expect(find.text('貴重品'), findsNothing);
+    });
+
+    testWidgets('少しだけ動かしたときは開かない', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+
+      await tester.drag(find.text('財布'), const Offset(-40, 0));
+      await tester.pumpAndSettle();
+      expect(swipeButton('削除'), findsNothing);
+    });
+
+    testWidgets('開いているときに行をタップすると、チェックせずに閉じる', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+
+      await swipeLeft(tester, '財布');
+      await tester.tap(find.text('財布'));
+      await tester.pumpAndSettle();
+      expect(swipeButton('削除'), findsNothing);
+      expect(find.text('0 / 1 個 完了'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('別の行を開くと、前に開いていた行は閉じる', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+      await addItem(tester, '現金');
+
+      await swipeLeft(tester, '財布');
+      await swipeLeft(tester, '現金');
+      expect(swipeButton('削除'), findsOneWidget);
+    });
+
+    testWidgets('選択モード中はスワイプしてもボタンは出ない', (tester) async {
+      await startApp(tester);
+      await addItem(tester, '財布');
+
+      await startSelecting(tester, '選択（削除・カテゴリ変更）');
+      await tester.drag(find.text('財布'), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(InkWell, 'カテゴリ'), findsNothing);
+    });
+  });
+
   testWidgets('チェックがないときは一括解除を選べない', (tester) async {
     await startApp(tester);
     await addItem(tester, '財布');
@@ -1256,6 +1354,23 @@ void main() {
         find.descendant(of: dialog, matching: find.textContaining('財布')),
         findsNothing,
       );
+    });
+    testWidgets('テンプレートの持ち物も、スワイプで削除して元に戻せる', (tester) async {
+      await startApp(tester);
+
+      await openFromDrawer(tester, 'テンプレートの編集');
+      await openTemplateContents(tester, domesticTemplateName);
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.text('財布'), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, '削除').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('財布'), findsNothing);
+
+      await tester.tap(find.text('元に戻す'));
+      await tester.pumpAndSettle();
+      expect(find.text('財布'), findsOneWidget);
     });
   });
 

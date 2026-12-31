@@ -13,6 +13,7 @@ import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
+import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
 import 'templates_screen.dart';
 
@@ -103,6 +104,49 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       _checkedWhileFiltered.add(item.id);
     }
     _store.setChecked(item, isChecked);
+  }
+
+  // ---------- 行のスワイプ ----------
+
+  /// 持ち物の行を左にスワイプしたときに出すボタン。
+  List<SwipeAction> _swipeActions(PackingItem item) => [
+    SwipeAction(
+      label: 'カテゴリ',
+      icon: Icons.folder_outlined,
+      color: AppColors.secondary,
+      onPressed: () => _changeCategoryOf(item),
+    ),
+    SwipeAction(
+      label: '削除',
+      icon: Icons.delete_outline,
+      color: Theme.of(context).colorScheme.error,
+      onPressed: () => _deleteWithUndo(item),
+    ),
+  ];
+
+  Future<void> _changeCategoryOf(PackingItem item) async {
+    final category = await pickCategory(
+      context,
+      _store.categories,
+      title: '「${item.name}」のカテゴリ',
+    );
+    if (category == null) return;
+
+    _store.updateItem(item, name: item.name, categoryId: category.id);
+  }
+
+  /// 確認せずに削除し、しばらくの間「元に戻す」で戻せるようにする。
+  void _deleteWithUndo(PackingItem item) {
+    final checklist = _store.currentChecklist;
+    final index = _store.deleteItem(item);
+    _showMessage(
+      '「${item.name}」を削除しました',
+      action: SnackBarAction(
+        label: '元に戻す',
+        // 途中で別のリストに切り替えていても、削除したリストに戻す。
+        onPressed: () => _store.restoreItem(item, index, checklist: checklist),
+      ),
+    );
   }
 
   // ---------- 選択モード ----------
@@ -679,6 +723,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                     before: to.before,
                   ),
                   itemBuilder: _buildItemTile,
+                  swipeActions: _swipeActions,
                 ),
         ),
       ],

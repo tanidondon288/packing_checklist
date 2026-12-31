@@ -6,12 +6,14 @@ import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
+import '../theme/app_theme.dart';
 import '../widgets/selection_mode.dart';
+import '../widgets/swipe_action_row.dart';
 
 /// テンプレート1つの中身を編集する画面。
 ///
 /// 名前のタップで名前とカテゴリを変更し、長押しで並び替える。
-/// 削除とまとめてのカテゴリ変更は、右上の「⋮」→「選択」から行う。
+/// 1件の削除とカテゴリ変更は行の左スワイプ、まとめての操作は右上の「⋮」→「選択」から行う。
 class TemplateEditScreen extends StatefulWidget {
   const TemplateEditScreen({
     super.key,
@@ -67,6 +69,57 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
     if (result == null) return;
 
     _store.addTemplateItem(_template, result.name, result.categoryId);
+  }
+
+  // ---------- 行のスワイプ ----------
+
+  /// 持ち物の行を左にスワイプしたときに出すボタン。
+  List<SwipeAction> _swipeActions(TemplateItem item) => [
+    SwipeAction(
+      label: 'カテゴリ',
+      icon: Icons.folder_outlined,
+      color: AppColors.secondary,
+      onPressed: () => _changeCategoryOf(item),
+    ),
+    SwipeAction(
+      label: '削除',
+      icon: Icons.delete_outline,
+      color: Theme.of(context).colorScheme.error,
+      onPressed: () => _deleteWithUndo(item),
+    ),
+  ];
+
+  Future<void> _changeCategoryOf(TemplateItem item) async {
+    final category = await pickCategory(
+      context,
+      _store.categories,
+      title: '「${item.name}」のカテゴリ',
+    );
+    if (category == null) return;
+
+    _store.updateTemplateItem(
+      _template,
+      item,
+      name: item.name,
+      categoryId: category.id,
+    );
+  }
+
+  /// 確認せずに削除し、しばらくの間「元に戻す」で戻せるようにする。
+  void _deleteWithUndo(TemplateItem item) {
+    final index = _store.deleteTemplateItem(_template, item);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('「${item.name}」を削除しました'),
+          persist: false,
+          action: SnackBarAction(
+            label: '元に戻す',
+            onPressed: () => _store.restoreTemplateItem(_template, item, index),
+          ),
+        ),
+      );
   }
 
   // ---------- 選択モード ----------
@@ -211,6 +264,7 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
                       before: to.before,
                     ),
                     itemBuilder: _buildItemTile,
+                    swipeActions: _swipeActions,
                   ),
             floatingActionButton: _isSelecting
                 ? null

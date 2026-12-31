@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/categorized_item.dart';
 import '../models/item_category.dart';
 import '../theme/app_theme.dart';
+import 'swipe_action_row.dart';
 
 /// 行を長押ししてから並び替えが始まるまでの時間。
 ///
@@ -203,6 +204,7 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
     required this.defaultCategoryId,
     this.headerTrailing,
     this.reorderable = true,
+    this.swipeActions,
   });
 
   /// 初期カテゴリ（「未分類」）のID。このカテゴリのラベルはグレーにする。
@@ -224,6 +226,11 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
 
   /// 見出しの右側に出す補足。
   final String? Function(ItemCategory category)? headerTrailing;
+
+  /// 持ち物の行を左にスワイプしたときに出すボタン。null のときはスワイプできない。
+  ///
+  /// [reorderable] が false のとき（選択モード中など）もスワイプできない。
+  final List<SwipeAction> Function(T item)? swipeActions;
 
   /// 見出しと持ち物を、表示する順番に1列に並べる。
   List<_Row<T>> _buildRows() {
@@ -308,7 +315,13 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
     final card = CardSegment(
       isFirst: isFirst,
       isLast: isLast,
-      child: itemBuilder(context, item),
+      child: swipeActions == null
+          ? itemBuilder(context, item)
+          : SwipeActionRow(
+              enabled: reorderable,
+              actions: swipeActions!(item),
+              child: itemBuilder(context, item),
+            ),
     );
     return reorderable
         ? QuickLongPressDragListener(
