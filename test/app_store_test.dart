@@ -126,6 +126,29 @@ void main() {
       expect(suggested, 'amber');
     });
 
+    test('自動の色を使い切ったら、残りの色からまだ使われていない色を勧める', () async {
+      final store = await loadedStore();
+      String suggested() => suggestedColorKey(
+        categories: store.categories,
+        defaultCategoryId: store.defaultCategoryId,
+      );
+
+      // グレー以外の色がすべて使われるまで、勧められた色で追加し続ける。
+      for (var i = 0; i < categoryPalette.length; i++) {
+        store.addCategory('追加$i', colorKey: suggested());
+      }
+      final used = {
+        for (final category in store.categories)
+          categoryColorKeyOf(
+            category,
+            categories: store.categories,
+            defaultCategoryId: store.defaultCategoryId,
+          ),
+      };
+
+      expect(used, categoryPalette.keys.toSet());
+    });
+
     test('同じ名前は使用済みと判定し、自分自身の名前は除く', () async {
       final store = await loadedStore();
       final clothes = categoryNamed(store, '衣類');
