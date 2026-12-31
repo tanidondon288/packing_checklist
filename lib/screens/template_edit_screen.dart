@@ -313,14 +313,6 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
       title: InlineNameEditor(
         name: item.name,
         onChanged: (name) => _store.renameTemplateItem(item, name),
-        categories: _store.categories,
-        categoryId: item.categoryId,
-        onCategoryChanged: (categoryId) => _store.updateTemplateItem(
-          _template,
-          item,
-          name: item.name,
-          categoryId: categoryId,
-        ),
       ),
     );
   }

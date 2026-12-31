@@ -753,7 +753,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       );
     }
 
-    // 名前をタップすると、名前とカテゴリを編集できる。チェックはチェックボックスで切り替える。
+    // 名前をタップすると、名前を編集できる（カテゴリは左スワイプで変える）。チェックはチェックボックスで切り替える。
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 16),
       leading: Checkbox(
@@ -764,10 +764,6 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         name: item.name,
         style: nameStyle,
         onChanged: (name) => _store.renameItem(item, name),
-        categories: _store.categories,
-        categoryId: item.categoryId,
-        onCategoryChanged: (categoryId) =>
-            _store.updateItem(item, name: item.name, categoryId: categoryId),
       ),
     );
   }
