@@ -84,29 +84,31 @@ Future<void> tapScreenMenu(WidgetTester tester, String label) async {
   await tester.tap(find.text(label));
 }
 
-/// [itemName] の名前をタップして編集を始め、右のカテゴリのボタンから [category] を選ぶ。
-/// [newName] を渡すと、先に名前も入力する。
-Future<void> pickCategoryInline(
+/// [text] の行を左にスワイプして、「カテゴリ」と「削除」のボタンを出す。
+Future<void> swipeLeft(WidgetTester tester, String text) async {
+  await tester.drag(find.text(text), const Offset(-250, 0));
+  await tester.pumpAndSettle();
+}
+
+/// スワイプで出てきたボタン。
+Finder swipeButton(String label) =>
+    find.widgetWithText(InkWell, label).hitTestable();
+
+/// [itemName] の行を左にスワイプし、「カテゴリ」から [category] を選ぶ。
+Future<void> changeCategoryBySwipe(
   WidgetTester tester,
   String itemName,
-  String category, {
-  String? newName,
-}) async {
-  await tester.tap(find.text(itemName));
+  String category,
+) async {
+  await swipeLeft(tester, itemName);
+  await tester.tap(swipeButton('カテゴリ'));
   await tester.pumpAndSettle();
-  if (newName != null) {
-    await tester.enterText(find.byType(TextField), newName);
-  }
-  await tester.tap(find.byIcon(Icons.arrow_drop_down));
-  await tester.pumpAndSettle();
-  final option = find.ancestor(
-    of: find.text(category),
-    matching: find.byType(CheckedPopupMenuItem<String>),
+  await tester.tap(
+    find.descendant(
+      of: find.byType(SimpleDialog),
+      matching: find.text(category),
+    ),
   );
-  // カテゴリが多いとメニューが画面に収まらないので、見える位置まで動かしてから押す。
-  await tester.ensureVisible(option);
-  await tester.pumpAndSettle();
-  await tester.tap(option);
   await tester.pumpAndSettle();
 }
 
@@ -206,18 +208,21 @@ void main() {
     expectInOrder(tester, ['貴重品', '財布', '未分類', '現金']);
   });
 
-  testWidgets('名前のタップで、名前とカテゴリを一緒に変えられ、チェックは保たれる', (tester) async {
+  testWidgets('名前をタップしても、カテゴリのボタンは出ない', (tester) async {
     await startApp(tester);
     await addItem(tester, 'タオル', category: 'その他');
-    await checkItem(tester, 'タオル');
-    await tester.pump();
 
-    await pickCategoryInline(tester, 'タオル', '洗面用具', newName: 'バスタオル');
-
-    expectInOrder(tester, ['洗面用具', 'バスタオル']);
-    expect(find.text('その他'), findsNothing);
-    expect(find.text('1 / 1 個 完了'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('タオル'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.byType(OutlinedButton),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('項目の行に「⋮」は表示しない', (tester) async {
@@ -358,7 +363,7 @@ void main() {
     await addItem(tester, '着替え', category: '衣類');
     await addItem(tester, '下着', category: '衣類');
 
-    await pickCategoryInline(tester, '現金', '衣類');
+    await changeCategoryBySwipe(tester, '現金', '衣類');
 
     expectInOrder(tester, ['衣類', '着替え', '下着', '現金']);
   });
@@ -371,25 +376,6 @@ void main() {
     await renameInline(tester, '着替え', '着替え（2日分）');
 
     expectInOrder(tester, ['着替え（2日分）', '下着']);
-  });
-
-  testWidgets('カテゴリの一覧を選ばずに閉じると、名前の入力を続けられる', (tester) async {
-    await startApp(tester);
-    await addItem(tester, 'タオル', category: 'その他');
-
-    await tester.tap(find.text('タオル'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.arrow_drop_down));
-    await tester.pumpAndSettle();
-    // 一覧の外（画面の左下）をタップして閉じる。テストの画面は 800x600。
-    await tester.tapAt(const Offset(10, 580));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(TextField), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'バスタオル');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expectInOrder(tester, ['その他', 'バスタオル']);
   });
 
   group('選択モード', () {
@@ -475,16 +461,6 @@ void main() {
   });
 
   group('行のスワイプ', () {
-    /// [text] の行を左にスワイプして、ボタンを出す。
-    Future<void> swipeLeft(WidgetTester tester, String text) async {
-      await tester.drag(find.text(text), const Offset(-250, 0));
-      await tester.pumpAndSettle();
-    }
-
-    /// スワイプで出てきたボタン。
-    Finder swipeButton(String label) =>
-        find.widgetWithText(InkWell, label).hitTestable();
-
     testWidgets('左にスワイプすると「カテゴリ」と「削除」が出る', (tester) async {
       await startApp(tester);
       await addItem(tester, '財布', category: '貴重品');
