@@ -54,17 +54,24 @@ typedef CategoryColors = ({Color background, Color foreground});
 
 /// カテゴリに選べる色。キー（'coral' など）をカテゴリに保存する。
 ///
-/// 色を選んでいないカテゴリには、'gray' 以外の色を並び順に自動で割り当てる。
+/// 並びは選択画面に表示する順で、似た色が近くなるようにしている。
+/// 色を選んでいないカテゴリには、[_autoColorKeys] の色を自動で割り当てる。
 const Map<String, CategoryColors> categoryPalette = {
-  'coral': (background: Color(0xFFFAECE7), foreground: Color(0xFF993C1D)),
-  'blue': (background: Color(0xFFE6F1FB), foreground: Color(0xFF185FA5)),
-  'teal': (background: Color(0xFFE1F5EE), foreground: Color(0xFF0F6E56)),
-  'purple': (background: Color(0xFFEEEDFE), foreground: Color(0xFF534AB7)),
-  'amber': (background: Color(0xFFFAEEDA), foreground: Color(0xFF854F0B)),
-  'pink': (background: Color(0xFFFBEAF0), foreground: Color(0xFF993556)),
-  'green': (background: Color(0xFFEAF3DE), foreground: Color(0xFF3B6D11)),
   'red': (background: Color(0xFFFCEBEB), foreground: Color(0xFFA32D2D)),
+  'coral': (background: Color(0xFFFAECE7), foreground: Color(0xFF993C1D)),
+  'amber': (background: Color(0xFFFAEEDA), foreground: Color(0xFF854F0B)),
+  'yellow': (background: Color(0xFFFFF6B8), foreground: Color(0xFF6B5900)),
+  'brown': (background: Color(0xFFEADCD0), foreground: Color(0xFF5E3A1E)),
+  'green': (background: Color(0xFFEAF3DE), foreground: Color(0xFF3B6D11)),
+  'teal': (background: Color(0xFFE1F5EE), foreground: Color(0xFF0F6E56)),
+  'cyan': (background: Color(0xFFD5F3FA), foreground: Color(0xFF0B6A80)),
+  'blue': (background: Color(0xFFE6F1FB), foreground: Color(0xFF185FA5)),
+  'navy': (background: Color(0xFFD6DEF2), foreground: Color(0xFF1F3266)),
+  'purple': (background: Color(0xFFEEEDFE), foreground: Color(0xFF534AB7)),
+  'violet': (background: Color(0xFFF7E0FA), foreground: Color(0xFF8E2A9E)),
+  'pink': (background: Color(0xFFFBEAF0), foreground: Color(0xFF993556)),
   'gray': (background: Color(0xFFE9E9EE), foreground: Color(0xFF5F5E5A)),
+  'black': (background: Color(0xFFD0D0D6), foreground: Color(0xFF2B2B30)),
 };
 
 /// 色を選んでいないカテゴリに、並び順で割り当てる色。
@@ -112,6 +119,8 @@ CategoryColors categoryColorsOf(
 }
 
 /// 新しいカテゴリに最初に選んでおく色。まだ使われていない色を優先する。
+///
+/// [_autoColorKeys] を使い切ったら、グレー以外の残りの色から選ぶ。
 String suggestedColorKey({
   required List<ItemCategory> categories,
   required String defaultCategoryId,
@@ -124,7 +133,11 @@ String suggestedColorKey({
         defaultCategoryId: defaultCategoryId,
       ),
   };
-  return _autoColorKeys.firstWhere(
+  final candidates = [
+    ..._autoColorKeys,
+    ...categoryPalette.keys.where((key) => key != 'gray'),
+  ];
+  return candidates.firstWhere(
     (key) => !used.contains(key),
     orElse: () => _autoColorKeys.first,
   );
