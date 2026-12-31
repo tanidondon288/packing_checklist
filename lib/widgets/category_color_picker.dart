@@ -160,7 +160,10 @@ class _CategoryDialogState extends State<CategoryDialog> {
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 20),
-          Text('色', style: TextStyle(color: AppDesign.of(context).secondary)),
+          Text(
+            '色',
+            style: TextStyle(color: AppDesign.of(context).cardSecondary),
+          ),
           const SizedBox(height: 8),
           CategoryColorPicker(
             selectedKey: _colorKey,

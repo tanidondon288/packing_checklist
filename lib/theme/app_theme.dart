@@ -92,8 +92,9 @@ ThemeData _buildTheme(AppDesign design) {
         primary: design.primary,
         onPrimary: design.onPrimary,
         surface: design.background,
-        onSurface: design.ink,
-        outline: design.secondary,
+        // ダイアログやメニューなど、カードの色の上に出る文字の色。
+        onSurface: design.cardInk,
+        outline: design.cardSecondary,
         outlineVariant: design.separator,
       );
 
@@ -102,13 +103,16 @@ ThemeData _buildTheme(AppDesign design) {
   final frame = design.frame;
   final frameSide = frame == null
       ? BorderSide.none
-      : BorderSide(color: frame, width: AppDesign.frameWidth);
+      : BorderSide(color: frame, width: design.frameWidth);
   final buttonRadius = design.buttonRadius;
   final buttonShape = buttonRadius == null
       ? null
       : RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(buttonRadius),
         );
+
+  // 背景とカードで文字の色が違うデザインでは、背景に置いたボタンもカードの色で塗る。
+  final buttonBackground = design.hasContrastingCard ? design.card : null;
 
   return base.copyWith(
     extensions: [design],
@@ -147,10 +151,17 @@ ThemeData _buildTheme(AppDesign design) {
       shape: design.fabShape,
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(shape: buttonShape),
+      style: OutlinedButton.styleFrom(
+        shape: buttonShape,
+        backgroundColor: buttonBackground,
+        disabledBackgroundColor: buttonBackground,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(shape: buttonShape),
+      style: FilledButton.styleFrom(
+        shape: buttonShape,
+        disabledBackgroundColor: buttonBackground,
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(shape: buttonShape),
@@ -163,10 +174,14 @@ ThemeData _buildTheme(AppDesign design) {
     // 行の高さを少し詰めて、1画面に多く表示する。
     listTileTheme: ListTileThemeData(
       visualDensity: const VisualDensity(vertical: -2),
-      textColor: design.ink,
-      iconColor: design.ink,
+      textColor: design.cardInk,
+      iconColor: design.cardInk,
     ),
-    drawerTheme: DrawerThemeData(backgroundColor: design.background),
+    drawerTheme: DrawerThemeData(
+      backgroundColor: design.hasContrastingCard
+          ? design.card
+          : design.background,
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: design.card,
       surfaceTintColor: Colors.transparent,

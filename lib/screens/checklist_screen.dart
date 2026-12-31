@@ -114,7 +114,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     SwipeAction(
       label: 'カテゴリ',
       icon: Icons.folder_outlined,
-      color: AppDesign.of(context).secondary,
+      color: AppDesign.of(context).cardSecondary,
       onPressed: () => _changeCategoryOf(item),
     ),
     SwipeAction(
@@ -471,7 +471,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               child: Text(
                 appVersionLabel,
                 key: const ValueKey('app-version'),
-                style: TextStyle(color: AppDesign.of(context).secondary),
+                style: TextStyle(color: AppDesign.of(context).cardSecondary),
               ),
             ),
           ],
@@ -690,7 +690,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             width: 128,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: design.ink,
+                foregroundColor: design.cardInk,
                 backgroundColor: design.card,
                 side: BorderSide(color: design.frame ?? design.separator),
                 visualDensity: VisualDensity.compact,

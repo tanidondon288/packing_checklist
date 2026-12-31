@@ -45,15 +45,15 @@ class CategoryLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = AppDesign.of(context);
-    // 囲み線は、デザインの線の色を優先する。背景に溶け込む色にも線を付ける。
-    final border = design.frame ?? colors.outline;
+    // すべてのラベルを囲むデザインと、背景に溶け込む色のときに、線を付ける。
+    final border = design.framedLabels ? design.frame : colors.outline;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.background,
         borderRadius: BorderRadius.circular(design.labelRadius),
         border: border == null
             ? null
-            : Border.all(color: border, width: design.frame == null ? 1 : 1.5),
+            : Border.all(color: border, width: design.framedLabels ? 1.5 : 1),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -155,7 +155,7 @@ class CardSegment extends StatelessWidget {
       borderRadius: corners(
         design.frame == null
             ? design.cardRadius
-            : design.cardRadius - AppDesign.frameWidth,
+            : design.cardRadius - design.frameWidth,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -185,13 +185,24 @@ class CardSegment extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            AppDesign.frameWidth,
-            roundTop ? AppDesign.frameWidth : 0,
-            AppDesign.frameWidth,
-            roundBottom ? AppDesign.frameWidth : 0,
+            design.frameWidth,
+            roundTop ? design.frameWidth : 0,
+            design.frameWidth,
+            roundBottom ? design.frameWidth : 0,
           ),
           child: row,
         ),
+      );
+    }
+
+    final stripe = design.stripe;
+    if (stripe != null) {
+      row = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: stripe, width: 5)),
+        ),
+        child: row,
       );
     }
 

@@ -20,6 +20,7 @@ AppBar selectionAppBar(
     ),
     title: Text('$selectedCount 件選択'),
     backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
     actions: [
       TextButton(
         onPressed: selectableCount == 0

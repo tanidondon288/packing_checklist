@@ -35,7 +35,7 @@ class ProgressRing extends StatelessWidget {
         painter: _RingPainter(
           ratio: ratio,
           color: color,
-          trackColor: design.separator,
+          trackColor: design.track ?? design.separator,
         ),
         child: Center(
           child: isComplete

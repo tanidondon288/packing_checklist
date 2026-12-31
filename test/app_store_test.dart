@@ -150,8 +150,8 @@ void main() {
       expect(used, categoryColorTable.keys.toSet());
     });
 
-    test('カテゴリの色は40色で、以前の25色のキーも今の色に置き換わる', () {
-      expect(categoryColorTable, hasLength(40));
+    test('カテゴリの色は45色で、以前の25色のキーも今の色に置き換わる', () {
+      expect(categoryColorTable, hasLength(45));
 
       // 以前の25色で使っていたキー。保存データに残っていても色が決まる。
       const oldKeys = [
