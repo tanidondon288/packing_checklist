@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_design.dart';
 import '../theme/category_colors.dart';
 
-/// カテゴリの色を丸で並べて1つ選ばせ、線を付けるかどうかも選ばせる部品。
+/// カテゴリの色を系統ごとの囲みに分けて並べ、1つ選ばせ、線を付けるかどうかも選ばせる部品。
 ///
 /// 選んでいる色にはチェックを付ける。線の有無は、並べた丸すべてに反映して見せる。
 class CategoryColorPicker extends StatelessWidget {
@@ -22,7 +24,6 @@ class CategoryColorPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = categoryPaletteOf(AppDesign.of(context));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,33 +36,68 @@ class CategoryColorPicker extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
         ),
         const SizedBox(height: 8),
-        Wrap(
-          // スマホの幅で6個ずつ並ぶ大きさにして、縦に長くなりすぎないようにする。
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final MapEntry(key: key, value: colors) in palette.entries)
-              Semantics(
-                label: '色 ${categoryColorTable[key]!.label}',
-                selected: key == selectedKey,
-                button: true,
-                child: InkResponse(
-                  onTap: () => onSelected(key),
-                  radius: 21,
-                  child: CategoryColorDot(
-                    colors: colors,
-                    hasOutline: hasOutline,
-                    size: 34,
-                    selected: key == selectedKey,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        for (final group in CategoryColorGroup.values)
+          _buildGroup(context, group),
       ],
     );
   }
+
+  /// 系統1つ分の囲み。見出しの下に、その系統の色を並べる。
+  Widget _buildGroup(BuildContext context, CategoryColorGroup group) {
+    final design = AppDesign.of(context);
+    final palette = categoryPaletteOf(design);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(8, 5, 8, 8),
+      decoration: BoxDecoration(
+        // どのデザインでも囲みが分かるよう、カードの色に文字の色を薄く重ねる。
+        color: Color.alphaBlend(
+          design.cardInk.withValues(alpha: 0.06),
+          design.card,
+        ),
+        borderRadius: BorderRadius.circular(math.min(design.cardRadius, 12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            group.label,
+            style: TextStyle(color: design.cardInk, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            // 幅390のスマホで8個ずつ並ぶ大きさにして、縦に長くなりすぎないようにする。
+            spacing: 5,
+            runSpacing: 6,
+            children: [
+              for (final MapEntry(:key, :value) in categoryColorTable.entries)
+                if (value.group == group)
+                  Semantics(
+                    label: '色 ${value.label}',
+                    selected: key == selectedKey,
+                    button: true,
+                    child: InkResponse(
+                      onTap: () => onSelected(key),
+                      radius: 18,
+                      child: CategoryColorDot(
+                        colors: palette[key]!,
+                        hasOutline: hasOutline,
+                        size: 30,
+                        selected: key == selectedKey,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// 色を選ぶダイアログの、画面の端からの余白。標準より狭くして、色を多く並べる。
+const EdgeInsets _dialogInset = EdgeInsets.all(24);
 
 /// カテゴリの色を表す丸。[selected] のときは中にチェックを表示する。
 ///
@@ -116,6 +152,7 @@ Future<CategoryColorChoice?> showCategoryColorDialog(
         title: Text('「$categoryName」の色'),
         // 画面を横向きにしたときなど、高さが足りなければスクロールできるようにする。
         scrollable: true,
+        insetPadding: _dialogInset,
         content: CategoryColorPicker(
           selectedKey: choice.colorKey,
           hasOutline: choice.hasOutline,
@@ -194,6 +231,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
     return AlertDialog(
       title: const Text('カテゴリを追加'),
       scrollable: true,
+      insetPadding: _dialogInset,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

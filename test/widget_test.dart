@@ -1092,6 +1092,7 @@ void main() {
       // 追加するときに「赤」を選ぶ。
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.bySemanticsLabel('色 赤'));
       await tester.tap(find.bySemanticsLabel('色 赤'));
       await tester.pumpAndSettle();
       await enterName(tester, '書類', '追加');
@@ -1125,7 +1126,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // 色は系統ごとの囲みに分かれている。
+      for (final group in CategoryColorGroup.values) {
+        expect(find.text(group.label), findsOneWidget);
+      }
+      await tester.ensureVisible(find.bySemanticsLabel('色 青'));
       await tester.tap(find.bySemanticsLabel('色 青'));
+      await tester.ensureVisible(find.text('丸に線を付ける'));
       await tester.tap(find.text('丸に線を付ける'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('決定'));

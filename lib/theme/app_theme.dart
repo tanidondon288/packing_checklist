@@ -52,8 +52,8 @@ CategoryColors categoryColorsOf(
 
 /// 新しいカテゴリに最初に選んでおく色。まだ使われていない色を優先する。
 ///
-/// [_autoColorKeys] を使い切ったら、残りの色から選ぶ。白や黒などの
-/// 無彩色と茶系（先頭の10色）は後回しにし、「未分類」のグレーは勧めない。
+/// [_autoColorKeys] を使い切ったら、残りの色から選ぶ。モノトーンと
+/// 茶系は後回しにし、「未分類」のグレーは勧めない。
 String suggestedColorKey({
   required List<ItemCategory> categories,
   required String defaultCategoryId,
@@ -66,10 +66,14 @@ String suggestedColorKey({
         defaultCategoryId: defaultCategoryId,
       ),
   };
+  bool isPlain(String key) => switch (categoryColorTable[key]!.group) {
+    CategoryColorGroup.mono || CategoryColorGroup.brown => true,
+    _ => false,
+  };
   final candidates = [
     ..._autoColorKeys,
-    ...categoryColorTable.keys.skip(10),
-    ...categoryColorTable.keys.take(10).where((key) => key != 'gray'),
+    ...categoryColorTable.keys.where((key) => !isPlain(key)),
+    ...categoryColorTable.keys.where((key) => isPlain(key) && key != 'gray'),
   ];
   return candidates.firstWhere(
     (key) => !used.contains(key),
