@@ -7,9 +7,10 @@ import '../theme/app_theme.dart';
 
 /// 行を長押ししてから並び替えが始まるまでの時間。
 ///
-/// Flutter 標準の長押し（0.5秒）より短くしている。短すぎると、ゆっくりタップしたときに
-/// 名前の編集ではなく並び替えが始まるので、調整するときはこの値を変える。
-const Duration longPressDragDelay = Duration(milliseconds: 200);
+/// 短すぎると、画面をスクロールしようとして指を置いただけで並び替えが始まってしまう。
+/// 以前は 0.2秒だったが、意図しない並び替えが起きたため 0.5秒（iPhone の長押しと同じくらい）にした。
+/// 調整するときはこの値を変える。
+const Duration longPressDragDelay = Duration(milliseconds: 500);
 
 /// [longPressDragDelay] だけ押し続けると、ドラッグで並び替えを始める部品。
 ///
