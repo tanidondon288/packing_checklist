@@ -72,6 +72,17 @@ const Map<String, CategoryColors> categoryPalette = {
   'pink': (background: Color(0xFFFBEAF0), foreground: Color(0xFF993556)),
   'gray': (background: Color(0xFFE9E9EE), foreground: Color(0xFF5F5E5A)),
   'black': (background: Color(0xFFD0D0D6), foreground: Color(0xFF2B2B30)),
+  // ここから下は、背景をはっきりさせた濃いめの色。
+  'deepRed': (background: Color(0xFFF5A3A3), foreground: Color(0xFF6E1414)),
+  'deepOrange': (background: Color(0xFFFFB68A), foreground: Color(0xFF6B2A00)),
+  'deepYellow': (background: Color(0xFFFFD95A), foreground: Color(0xFF5C4300)),
+  'deepLime': (background: Color(0xFFC8E06A), foreground: Color(0xFF3F4F00)),
+  'deepGreen': (background: Color(0xFF8FD19A), foreground: Color(0xFF0F4A1E)),
+  'deepTeal': (background: Color(0xFF7FD3C6), foreground: Color(0xFF00463D)),
+  'deepBlue': (background: Color(0xFF8FC1F5), foreground: Color(0xFF0B3A6B)),
+  'deepIndigo': (background: Color(0xFFA9B0F5), foreground: Color(0xFF262B7A)),
+  'deepPurple': (background: Color(0xFFD3A3EE), foreground: Color(0xFF4D1470)),
+  'deepPink': (background: Color(0xFFF79CC4), foreground: Color(0xFF6E0F41)),
 };
 
 /// 色を選んでいないカテゴリに、並び順で割り当てる色。
