@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -787,8 +786,6 @@ void main() {
       tester.getCenter(find.text('現金')),
     );
     // 長押しと判定されるまで待ってから動かす。
-    // 標準の長押し（0.5秒）より短い時間で、並び替えが始まる。
-    expect(longPressDragDelay, lessThan(kLongPressTimeout));
     await tester.pump(longPressDragDelay + const Duration(milliseconds: 50));
     for (var i = 0; i < 8; i++) {
       await gesture.moveBy(const Offset(0, -10));
@@ -800,6 +797,26 @@ void main() {
     expectInOrder(tester, ['貴重品', '現金', '財布']);
     // 長押しは編集にならない。
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('少し押してすぐ動かしたときは、並び替えにならない', (tester) async {
+    await startApp(tester);
+    await addItem(tester, '財布', category: '貴重品');
+    await addItem(tester, '現金', category: '貴重品');
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('現金')),
+    );
+    // 0.3秒だけ押してから動かす（スクロールしようとしたときの動き）。
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 8; i++) {
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expectInOrder(tester, ['貴重品', '財布', '現金']);
   });
 
   group('メニュー', () {
