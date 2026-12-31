@@ -262,8 +262,16 @@ class AppStore extends ChangeNotifier {
   // ---------- カテゴリ ----------
 
   /// カテゴリを作る。「未分類」が最後にあるときは、その手前に入れる。
-  ItemCategory addCategory(String name, {String? colorKey}) {
-    final category = ItemCategory(name: name, colorKey: colorKey);
+  ItemCategory addCategory(
+    String name, {
+    String? colorKey,
+    bool hasOutline = true,
+  }) {
+    final category = ItemCategory(
+      name: name,
+      colorKey: colorKey,
+      hasOutline: hasOutline,
+    );
     final defaultIndex = categories.indexWhere(
       (category) => category.id == defaultCategoryId,
     );
@@ -283,6 +291,12 @@ class AppStore extends ChangeNotifier {
   /// カテゴリのラベルの色を変える。
   void setCategoryColor(ItemCategory category, String colorKey) {
     category.colorKey = colorKey;
+    _changed();
+  }
+
+  /// 色の丸に線を付けるかどうかを変える。
+  void setCategoryOutline(ItemCategory category, bool hasOutline) {
+    category.hasOutline = hasOutline;
     _changed();
   }
 

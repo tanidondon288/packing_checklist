@@ -53,18 +53,28 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
     if (result == null) return;
 
-    _store.addCategory(result.name, colorKey: result.colorKey);
+    _store.addCategory(
+      result.name,
+      colorKey: result.colorKey,
+      hasOutline: result.hasOutline,
+    );
   }
 
   Future<void> _changeColor(ItemCategory category, String currentKey) async {
-    final key = await showCategoryColorDialog(
+    final choice = await showCategoryColorDialog(
       context,
       categoryName: category.name,
-      currentKey: currentKey,
+      current: (colorKey: currentKey, hasOutline: category.hasOutline),
     );
-    if (key == null) return;
+    if (choice == null) return;
 
-    _store.setCategoryColor(category, key);
+    // 線だけを変えたときは、自動で決まる色のままにしておく。
+    if (choice.colorKey != currentKey) {
+      _store.setCategoryColor(category, choice.colorKey);
+    }
+    if (choice.hasOutline != category.hasOutline) {
+      _store.setCategoryOutline(category, choice.hasOutline);
+    }
   }
 
   /// 名前をタップして直接変更したときの処理。同じ名前があれば変更せず知らせる。
@@ -267,6 +277,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         onPressed: () => _changeColor(category, colorKey),
         icon: CategoryColorDot(
           colors: categoryPaletteOf(AppDesign.of(context))[colorKey]!,
+          hasOutline: category.hasOutline,
         ),
       ),
       title: InlineNameEditor(
