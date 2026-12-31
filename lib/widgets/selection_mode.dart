@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/item_category.dart';
+import '../theme/app_design.dart';
 
 /// 選択モードのときの上のバー。「×」で終了し、件数と「すべて選択」を表示する。
 AppBar selectionAppBar(
@@ -69,9 +70,7 @@ Widget selectionDeleteButton(
   );
 }
 
-/// 選択モードで行の左に出す、丸い選択ボックス。
-///
-/// 荷物用の四角いチェックボックスと見分けられるように丸くしている。
+/// 選択モードで行の左に出す選択ボックス。形を選んでいなければ丸にする。
 class SelectionCheckbox extends StatelessWidget {
   const SelectionCheckbox({
     super.key,
@@ -88,7 +87,7 @@ class SelectionCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Checkbox(
       value: selected,
-      shape: const CircleBorder(),
+      shape: AppDesign.of(context).selectionShape,
       onChanged: onChanged == null
           ? null
           : (value) => onChanged!(value ?? false),

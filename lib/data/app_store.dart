@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_data.dart';
 import '../models/app_design_id.dart';
+import '../models/app_shape_id.dart';
 import '../models/categorized_item.dart';
 import '../models/checklist.dart';
 import '../models/item_category.dart';
@@ -45,6 +46,9 @@ class AppStore extends ChangeNotifier {
 
   /// アプリ全体のデザイン。
   AppDesignId get designId => _data.designId;
+
+  /// チェックボックスやカードなどの形。
+  AppShapeId get shapeId => _data.shapeId;
 
   /// 保存済みのデータを読み込む。なければ初期データを使う。
   Future<void> load() async {
@@ -89,6 +93,11 @@ class AppStore extends ChangeNotifier {
 
   void setDesign(AppDesignId id) {
     _data.designId = id;
+    _changed();
+  }
+
+  void setShape(AppShapeId id) {
+    _data.shapeId = id;
     _changed();
   }
 

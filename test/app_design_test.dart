@@ -5,8 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:packing_checklist/data/app_store.dart';
 import 'package:packing_checklist/main.dart';
 import 'package:packing_checklist/models/app_design_id.dart';
+import 'package:packing_checklist/models/app_shape_id.dart';
 import 'package:packing_checklist/screens/checklist_screen.dart';
+import 'package:packing_checklist/screens/design_screen.dart';
 import 'package:packing_checklist/theme/app_design.dart';
+import 'package:packing_checklist/theme/app_theme.dart';
 import 'package:packing_checklist/theme/category_colors.dart';
 
 /// 2色の明るさの比。4.5 以上が、文字の読みやすさの目安。
@@ -65,6 +68,71 @@ void main() {
     final reloaded = AppStore();
     await reloaded.load();
     expect(reloaded.designId, AppDesignId.note);
+  });
+
+  test('選んだ形を保存し、形のない古いデータでは「おまかせ」になる', () async {
+    expect(AppShapeId.fromName(null), AppShapeId.auto);
+    expect(AppShapeId.fromName('unknown'), AppShapeId.auto);
+
+    final store = AppStore();
+    await store.load();
+    expect(store.shapeId, AppShapeId.auto);
+    store.setShape(AppShapeId.square);
+    await pumpEventQueue();
+
+    final reloaded = AppStore();
+    await reloaded.load();
+    expect(reloaded.shapeId, AppShapeId.square);
+    expect(reloaded.designId, AppDesignId.simple);
+  });
+
+  testWidgets('形を選ぶと、色を変えずにチェックボックスなどの形だけが変わる', (tester) async {
+    await startApp(tester);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('デザインの変更'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('四角'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    final design = currentDesign(tester);
+    final original = AppDesign.byId(AppDesignId.simple);
+    expect(design.checkboxShape, const RoundedRectangleBorder());
+    expect(design.cardRadius, 0);
+    expect(design.background, original.background);
+    expect(design.checkFill, original.checkFill);
+  });
+
+  testWidgets('すべての色と形の組み合わせで、見本を表示できる', (tester) async {
+    final store = AppStore();
+    await store.load();
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final shape in AppShapeId.values) {
+      store.setShape(shape);
+      for (final id in AppDesignId.values) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appThemeOf(id, shape),
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            home: DesignScreen(store: store),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: '$id $shape');
+      }
+    }
+    // 囲み線や左の線は、形を変えても残る。
+    final pop = AppDesign.byId(AppDesignId.pop, AppShapeId.square);
+    expect(pop.fabShape.side.width, 2);
+    expect(pop.frame, isNotNull);
+    expect(
+      AppDesign.byId(AppDesignId.marine, AppShapeId.round).stripe,
+      isNotNull,
+    );
   });
 
   for (final id in AppDesignId.values) {
