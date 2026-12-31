@@ -39,7 +39,7 @@ jobs:
       - run: >-
           flutter build web --release
           --base-href "/${{ github.event.repository.name }}/"
-          --dart-define="BUILD_DATE=$(TZ=Asia/Tokyo date '+%Y/%m/%d %H:%M')"
+          --dart-define="BUILD_DATE=$(TZ=JST-9 date '+%Y/%m/%d %H:%M')"
 
       - uses: actions/upload-pages-artifact@v3
         with:
