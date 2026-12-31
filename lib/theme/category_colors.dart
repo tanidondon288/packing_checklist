@@ -6,7 +6,7 @@ import 'app_design.dart';
 
 /// カテゴリのラベルの色。背景 [background] と文字 [foreground] の組み合わせ。
 ///
-/// [outline] は、背景に溶け込む色（明るいデザインの白など）を囲む線の色。不要なら null。
+/// [outline] は、背景に溶け込む色（明るいデザインの白など）のラベルを囲む線の色。不要なら null。
 typedef CategoryColors = ({Color background, Color foreground, Color? outline});
 
 /// カテゴリに選べる45色。キー（'red' など）をカテゴリに保存し、[label] を読み上げに使う。

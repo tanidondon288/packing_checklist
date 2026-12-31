@@ -65,7 +65,7 @@ class CategoryColorPicker extends StatelessWidget {
 
 /// カテゴリの色を表す丸。[selected] のときは中にチェックを表示する。
 ///
-/// [hasOutline] なら同系色の線を付ける。false でも、背景に溶け込む色には細い線を残す。
+/// [hasOutline] なら同系色の細い線を付ける。false なら、どの色にも線を付けない。
 class CategoryColorDot extends StatelessWidget {
   const CategoryColorDot({
     super.key,
@@ -82,18 +82,15 @@ class CategoryColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outline = hasOutline
-        ? categoryOutlineColor(colors.background)
-        : colors.outline;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: colors.background,
         shape: BoxShape.circle,
-        border: outline == null
-            ? null
-            : Border.all(color: outline, width: hasOutline ? 2 : 1.5),
+        border: hasOutline
+            ? Border.all(color: categoryOutlineColor(colors.background))
+            : null,
       ),
       child: selected
           ? Icon(Icons.check, size: size * 0.55, color: colors.foreground)
