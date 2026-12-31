@@ -171,6 +171,20 @@ void main() {
       expect(currentCategoryColorKey(null), isNull);
     });
 
+    test('丸の線の有無を保存し、保存していない古いデータでは線を付ける', () async {
+      final store = await loadedStore();
+      final clothes = categoryNamed(store, '衣類');
+      expect(clothes.hasOutline, isTrue);
+
+      store.setCategoryOutline(clothes, false);
+      expect(ItemCategory.fromJson(clothes.toJson()).hasOutline, isFalse);
+      // 線を変えても、自動で決まる色は固定しない。
+      expect(clothes.colorKey, isNull);
+
+      final oldJson = clothes.toJson()..remove('outline');
+      expect(ItemCategory.fromJson(oldJson).hasOutline, isTrue);
+    });
+
     test('同じ名前は使用済みと判定し、自分自身の名前は除く', () async {
       final store = await loadedStore();
       final clothes = categoryNamed(store, '衣類');

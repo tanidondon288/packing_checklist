@@ -122,6 +122,16 @@ Color _textColorOn(Color background) {
   return withWhite > withDark ? Colors.white : _darkText;
 }
 
+/// 色の丸に付ける線の色。[color] を一段濃くした同系色にする。
+///
+/// 黒や紺のように暗い色は、濃くしても見分けられないので、逆に明るくする。
+Color categoryOutlineColor(Color color) {
+  final luminance = color.computeLuminance();
+  return luminance < 0.09
+      ? Color.lerp(color, Colors.white, 0.5)!
+      : Color.lerp(color, Colors.black, luminance > 0.6 ? 0.5 : 0.45)!;
+}
+
 final Map<AppDesign, Map<String, CategoryColors>> _palettes = {};
 
 /// [design] で使うカテゴリの色。キーと並び順は [categoryColorTable] と同じ。

@@ -1101,19 +1101,21 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      Color dotColorOf(String name) {
-        final dot = tester.widget<CategoryColorDot>(
+      CategoryColorDot dotOf(String name) {
+        return tester.widget<CategoryColorDot>(
           find.descendant(
             of: find.widgetWithText(ListTile, name),
             matching: find.byType(CategoryColorDot),
           ),
         );
-        return dot.colors.background;
       }
 
-      expect(dotColorOf('書類'), categoryColorTable['red']!.color);
+      Color dotColorOf(String name) => dotOf(name).colors.background;
 
-      // 色の丸をタップして「青」に変える。
+      expect(dotColorOf('書類'), categoryColorTable['red']!.color);
+      expect(dotOf('書類').hasOutline, isTrue);
+
+      // 色の丸をタップして「青」に変え、線を外す。
       await tester.tap(
         find.descendant(
           of: find.widgetWithText(ListTile, '書類'),
@@ -1122,9 +1124,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('色 青'));
+      await tester.tap(find.text('丸に線を付ける'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('決定'));
       await tester.pumpAndSettle();
 
       expect(dotColorOf('書類'), categoryColorTable['blue']!.color);
+      expect(dotOf('書類').hasOutline, isFalse);
     });
 
     testWidgets('同じ名前のカテゴリは追加できない', (tester) async {
