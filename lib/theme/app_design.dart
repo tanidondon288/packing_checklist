@@ -42,7 +42,6 @@ class AppDesign extends ThemeExtension<AppDesign> {
     required this.checkboxShape,
     required this.fabShape,
     this.isDark = false,
-    this.strongLabels = false,
     this.rowStyle = RowStyle.grouped,
     this.frame,
     this.checkedOutline,
@@ -60,9 +59,6 @@ class AppDesign extends ThemeExtension<AppDesign> {
 
   /// 暗い背景のデザインなら true。
   final bool isDark;
-
-  /// true のとき、カテゴリの淡い色を少し濃くして、背景と見分けやすくする。
-  final bool strongLabels;
 
   /// 画面の背景。
   final Color background;
@@ -183,7 +179,6 @@ const Map<AppDesignId, AppDesign> _designs = {
     fabShape: CircleBorder(),
   ),
   AppDesignId.natural: AppDesign(
-    strongLabels: true,
     background: Color(0xFFF6EFE2),
     card: Color(0xFFFFFCF5),
     ink: Color(0xFF43352A),

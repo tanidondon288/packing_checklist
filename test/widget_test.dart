@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:packing_checklist/data/domestic_template.dart';
 import 'package:packing_checklist/main.dart';
-import 'package:packing_checklist/theme/app_theme.dart';
+import 'package:packing_checklist/theme/category_colors.dart';
 import 'package:packing_checklist/widgets/category_color_picker.dart';
 import 'package:packing_checklist/widgets/grouped_item_list.dart';
 
@@ -1090,7 +1090,7 @@ void main() {
       // 追加するときに「赤」を選ぶ。
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('色 red'));
+      await tester.tap(find.bySemanticsLabel('色 赤'));
       await tester.pumpAndSettle();
       await enterName(tester, '書類', '追加');
       // 追加したカテゴリは下のほうにあるので、見えるところまでスクロールする。
@@ -1108,10 +1108,10 @@ void main() {
             matching: find.byType(CategoryColorDot),
           ),
         );
-        return dot.colors.foreground;
+        return dot.colors.background;
       }
 
-      expect(dotColorOf('書類'), categoryPalette['red']!.foreground);
+      expect(dotColorOf('書類'), categoryColorTable['red']!.color);
 
       // 色の丸をタップして「青」に変える。
       await tester.tap(
@@ -1121,10 +1121,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('色 blue'));
+      await tester.tap(find.bySemanticsLabel('色 青'));
       await tester.pumpAndSettle();
 
-      expect(dotColorOf('書類'), categoryPalette['blue']!.foreground);
+      expect(dotColorOf('書類'), categoryColorTable['blue']!.color);
     });
 
     testWidgets('同じ名前のカテゴリは追加できない', (tester) async {

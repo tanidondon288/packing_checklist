@@ -7,7 +7,7 @@ import 'package:packing_checklist/main.dart';
 import 'package:packing_checklist/models/app_design_id.dart';
 import 'package:packing_checklist/screens/checklist_screen.dart';
 import 'package:packing_checklist/theme/app_design.dart';
-import 'package:packing_checklist/theme/app_theme.dart';
+import 'package:packing_checklist/theme/category_colors.dart';
 
 /// 2色の明るさの比。4.5 以上が、文字の読みやすさの目安。
 double contrast(Color a, Color b) {
@@ -90,8 +90,8 @@ void main() {
       }
 
       final palette = categoryPaletteOf(design);
-      expect(palette.keys, orderedEquals(categoryPalette.keys));
-      expect(palette.values.toSet(), hasLength(categoryPalette.length));
+      expect(palette.keys, orderedEquals(categoryColorTable.keys));
+      expect(palette.values.map((c) => c.background).toSet(), hasLength(40));
       for (final MapEntry(:key, value: colors) in palette.entries) {
         expect(
           contrast(colors.background, colors.foreground),

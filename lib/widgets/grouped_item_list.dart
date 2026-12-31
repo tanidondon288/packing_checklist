@@ -5,6 +5,7 @@ import '../models/categorized_item.dart';
 import '../models/item_category.dart';
 import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
+import '../theme/category_colors.dart';
 import 'swipe_action_row.dart';
 
 /// 行を長押ししてから並び替えが始まるまでの時間。
@@ -44,12 +45,15 @@ class CategoryLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = AppDesign.of(context);
-    final frame = design.frame;
+    // 囲み線は、デザインの線の色を優先する。背景に溶け込む色にも線を付ける。
+    final border = design.frame ?? colors.outline;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.background,
         borderRadius: BorderRadius.circular(design.labelRadius),
-        border: frame == null ? null : Border.all(color: frame, width: 1.5),
+        border: border == null
+            ? null
+            : Border.all(color: border, width: design.frame == null ? 1 : 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

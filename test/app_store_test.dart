@@ -7,6 +7,7 @@ import 'package:packing_checklist/models/app_data.dart';
 import 'package:packing_checklist/models/item_category.dart';
 import 'package:packing_checklist/models/packing_template.dart';
 import 'package:packing_checklist/theme/app_theme.dart';
+import 'package:packing_checklist/theme/category_colors.dart';
 
 /// 保存データのない状態で読み込みまで済ませたストアを作る。
 Future<AppStore> loadedStore() async {
@@ -134,7 +135,7 @@ void main() {
       );
 
       // グレー以外の色がすべて使われるまで、勧められた色で追加し続ける。
-      for (var i = 0; i < categoryPalette.length; i++) {
+      for (var i = 0; i < categoryColorTable.length; i++) {
         store.addCategory('追加$i', colorKey: suggested());
       }
       final used = {
@@ -146,19 +147,28 @@ void main() {
           ),
       };
 
-      expect(used, categoryPalette.keys.toSet());
+      expect(used, categoryColorTable.keys.toSet());
     });
 
-    test('カテゴリの色は25色で、重複がなく、文字が読みやすい', () {
-      expect(categoryPalette, hasLength(25));
-      expect(categoryPalette.values.toSet(), hasLength(25));
-      for (final MapEntry(:key, value: colors) in categoryPalette.entries) {
-        // 背景と文字の明るさの比。4.5 以上が読みやすさの目安。
-        final contrast =
-            (colors.background.computeLuminance() + 0.05) /
-            (colors.foreground.computeLuminance() + 0.05);
-        expect(contrast, greaterThanOrEqualTo(4.5), reason: key);
+    test('カテゴリの色は40色で、以前の25色のキーも今の色に置き換わる', () {
+      expect(categoryColorTable, hasLength(40));
+
+      // 以前の25色で使っていたキー。保存データに残っていても色が決まる。
+      const oldKeys = [
+        ...['red', 'coral', 'amber', 'yellow', 'brown'],
+        ...['green', 'teal', 'cyan', 'blue', 'navy'],
+        ...['purple', 'violet', 'pink', 'gray', 'black'],
+        ...['deepRed', 'deepOrange', 'deepYellow', 'deepLime'],
+        ...['deepGreen', 'deepTeal', 'deepBlue', 'deepIndigo'],
+        ...['deepPurple', 'deepPink'],
+      ];
+      expect(oldKeys, hasLength(25));
+      for (final key in oldKeys) {
+        expect(currentCategoryColorKey(key), isNotNull, reason: key);
       }
+      expect(currentCategoryColorKey('deepBlue'), 'cyan');
+      expect(currentCategoryColorKey('unknown'), isNull);
+      expect(currentCategoryColorKey(null), isNull);
     });
 
     test('同じ名前は使用済みと判定し、自分自身の名前は除く', () async {

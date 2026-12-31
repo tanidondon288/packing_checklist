@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_design.dart';
-import '../theme/app_theme.dart';
+import '../theme/category_colors.dart';
 
 /// カテゴリの色を丸で並べ、1つ選ばせる部品。選んでいる色にはチェックを付ける。
 class CategoryColorPicker extends StatelessWidget {
@@ -17,22 +17,23 @@ class CategoryColorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+      // スマホの幅で6個ずつ並ぶ大きさにして、縦に長くなりすぎないようにする。
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (final MapEntry(key: key, value: colors) in categoryPaletteOf(
           AppDesign.of(context),
         ).entries)
           Semantics(
-            label: '色 $key',
+            label: '色 ${categoryColorTable[key]!.label}',
             selected: key == selectedKey,
             button: true,
             child: InkResponse(
               onTap: () => onSelected(key),
-              radius: 22,
+              radius: 21,
               child: CategoryColorDot(
                 colors: colors,
-                size: 36,
+                size: 34,
                 selected: key == selectedKey,
               ),
             ),
@@ -57,13 +58,14 @@ class CategoryColorDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final outline = colors.outline;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: colors.background,
         shape: BoxShape.circle,
-        border: Border.all(color: colors.foreground, width: 2),
+        border: outline == null ? null : Border.all(color: outline, width: 1.5),
       ),
       child: selected
           ? Icon(Icons.check, size: size * 0.55, color: colors.foreground)
