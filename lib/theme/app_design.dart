@@ -44,11 +44,18 @@ class AppDesign extends ThemeExtension<AppDesign> {
     this.isDark = false,
     this.rowStyle = RowStyle.grouped,
     this.frame,
+    this.frameWidth = 2,
+    this.framedLabels = false,
+    this.stripe,
+    this.track,
+    Color? cardInk,
+    Color? cardSecondary,
     this.checkedOutline,
     this.dashedSeparator = false,
     this.buttonRadius,
     this.marginLine,
-  });
+  }) : cardInk = cardInk ?? ink,
+       cardSecondary = cardSecondary ?? secondary;
 
   /// 今の画面に適用されているデザイン。
   static AppDesign of(BuildContext context) =>
@@ -66,14 +73,29 @@ class AppDesign extends ThemeExtension<AppDesign> {
   /// カードの背景。
   final Color card;
 
-  /// 文字の色。
+  /// 背景の上の文字の色。
   final Color ink;
+
+  /// カードやダイアログの上の文字の色。指定しなければ [ink] と同じ。
+  final Color cardInk;
 
   /// 補足の文字や、チェック済みの持ち物の色。
   final Color secondary;
 
-  /// 行の区切り線や、進み具合の円の下地。
+  /// カードやダイアログの上での [secondary]。指定しなければ [secondary] と同じ。
+  final Color cardSecondary;
+
+  /// 暗い背景に明るいカードのように、背景とカードで文字の色が違うなら true。
+  bool get hasContrastingCard => ink != cardInk;
+
+  /// 背景に溶け込むカテゴリの色を囲む線の色。
+  Color get labelOutline => hasContrastingCard ? outline : secondary;
+
+  /// 行の区切り線。
   final Color separator;
+
+  /// 進み具合の円の下地。null のときは [separator] と同じ。
+  final Color? track;
 
   /// 未チェックのチェックボックスの枠線。
   final Color outline;
@@ -105,8 +127,15 @@ class AppDesign extends ThemeExtension<AppDesign> {
 
   final RowStyle rowStyle;
 
-  /// カードやラベルを囲む線の色。null のときは囲まない。
+  /// カードやダイアログを囲む線の色と太さ。色が null のときは囲まない。
   final Color? frame;
+  final double frameWidth;
+
+  /// true のとき、カテゴリのラベルもすべて [frame] の色で囲む。
+  final bool framedLabels;
+
+  /// カードの左端に引く太い線の色。null のときは引かない。
+  final Color? stripe;
 
   /// チェックしたあとも残す、チェックボックスの枠線の色。null のときは残さない。
   final Color? checkedOutline;
@@ -119,9 +148,6 @@ class AppDesign extends ThemeExtension<AppDesign> {
 
   /// 画面の左に引く、ノートの余白の線の色。null のときは引かない。
   final Color? marginLine;
-
-  /// カードを囲む線の太さ。
-  static const double frameWidth = 2;
 
   /// 完了した割合 [ratio]（0〜1）に応じた、進み具合の円の色を返す。
   Color progressColor(double ratio) {
@@ -253,10 +279,9 @@ const Map<AppDesignId, AppDesign> _designs = {
     dialogRadius: 26,
     menuRadius: 18,
     checkboxShape: CircleBorder(),
-    fabShape: CircleBorder(
-      side: BorderSide(color: _popInk, width: AppDesign.frameWidth),
-    ),
+    fabShape: CircleBorder(side: BorderSide(color: _popInk, width: 2)),
     frame: _popInk,
+    framedLabels: true,
     checkedOutline: _popInk,
     dashedSeparator: true,
   ),
@@ -287,6 +312,112 @@ const Map<AppDesignId, AppDesign> _designs = {
     checkedOutline: _noteInk,
     buttonRadius: 2,
     marginLine: Color(0xFFE58A8A),
+  ),
+  // 濃いこげ茶の背景に、カフェラテ色のカードを置く。背景とカードで文字の色が違う。
+  AppDesignId.coffee: AppDesign(
+    background: Color(0xFF3A2418),
+    card: Color(0xFFF4E8D6),
+    ink: Color(0xFFF7EBDA),
+    cardInk: Color(0xFF3A2418),
+    secondary: Color(0xFFCDB49B),
+    cardSecondary: Color(0xFF735B48),
+    separator: Color(0xFFDFCDB5),
+    track: Color(0xFF5F4231),
+    outline: Color(0xFFA98C70),
+    primary: Color(0xFF6F4126),
+    onPrimary: Colors.white,
+    fab: Color(0xFFD9A566),
+    onFab: Color(0xFF3A2418),
+    checkFill: Color(0xFF6F4126),
+    checkMark: Colors.white,
+    complete: Color(0xFFF3D08C),
+    progressStops: [(0.0, Color(0xFFD9A566)), (1.0, Color(0xFFF3D08C))],
+    cardRadius: 14,
+    labelRadius: 10,
+    dialogRadius: 18,
+    menuRadius: 12,
+    checkboxShape: CircleBorder(),
+    fabShape: CircleBorder(),
+  ),
+  AppDesignId.marine: AppDesign(
+    background: Color(0xFFE4F2FA),
+    card: Colors.white,
+    ink: Color(0xFF16305C),
+    secondary: Color(0xFF4F6788),
+    separator: Color(0xFFD5E4EF),
+    track: Color(0xFFC5DDEB),
+    outline: Color(0xFF7E9BBD),
+    primary: Color(0xFF1D3F7A),
+    onPrimary: Colors.white,
+    fab: Color(0xFF1D3F7A),
+    onFab: Colors.white,
+    checkFill: Color(0xFF1D3F7A),
+    checkMark: Colors.white,
+    complete: Color(0xFF0A7058),
+    progressStops: [(0.0, Color(0xFF0F659F)), (1.0, Color(0xFF0A7058))],
+    cardRadius: 0,
+    labelRadius: 3,
+    dialogRadius: 6,
+    menuRadius: 4,
+    checkboxShape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(4)),
+    ),
+    fabShape: CircleBorder(),
+    stripe: Color(0xFF1D3F7A),
+    buttonRadius: 4,
+  ),
+  AppDesignId.sunset: AppDesign(
+    background: Color(0xFFFFF0CC),
+    card: Colors.white,
+    ink: Color(0xFF4A2A12),
+    secondary: Color(0xFF7A5B3A),
+    separator: Color(0xFFF3DBA6),
+    outline: Color(0xFFE6A65C),
+    primary: Color(0xFFAD4700),
+    onPrimary: Colors.white,
+    fab: Color(0xFFF27A00),
+    onFab: Color(0xFF3A1D00),
+    checkFill: Color(0xFFF27A00),
+    checkMark: Color(0xFF3A1D00),
+    complete: Color(0xFFB3246B),
+    progressStops: [(0.0, Color(0xFFB84300)), (1.0, Color(0xFFB3246B))],
+    cardRadius: 28,
+    labelRadius: 20,
+    dialogRadius: 28,
+    menuRadius: 20,
+    checkboxShape: CircleBorder(),
+    fabShape: CircleBorder(),
+    rowStyle: RowStyle.separate,
+  ),
+  AppDesignId.mono: AppDesign(
+    isDark: true,
+    background: Color(0xFF26282C),
+    card: Color(0xFF33363B),
+    ink: Color(0xFFF2F2F2),
+    secondary: Color(0xFFB4B7BC),
+    separator: Color(0xFF4A4E55),
+    outline: Color(0xFF8D9197),
+    primary: Color(0xFFF2F2F2),
+    onPrimary: Color(0xFF26282C),
+    fab: Color(0xFFF2F2F2),
+    onFab: Color(0xFF26282C),
+    checkFill: Color(0xFFF2F2F2),
+    checkMark: Color(0xFF26282C),
+    complete: Colors.white,
+    progressStops: [(0.0, Color(0xFFB4B7BC)), (1.0, Colors.white)],
+    cardRadius: 8,
+    labelRadius: 4,
+    dialogRadius: 10,
+    menuRadius: 8,
+    checkboxShape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(4)),
+    ),
+    fabShape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(10)),
+    ),
+    frame: Color(0xFF7D8188),
+    frameWidth: 1,
+    buttonRadius: 6,
   ),
 };
 
@@ -322,7 +453,7 @@ class MarginLineBorder extends ShapeBorder {
   ShapeBorder scale(double t) => this;
 }
 
-/// 画面の本体を包み、デザインに余白の線があれば後ろに引く。
+/// 画面の本体を包み、背景の上の文字の色を決める。デザインに余白の線があれば後ろに引く。
 class DesignBackground extends StatelessWidget {
   const DesignBackground({super.key, required this.child});
 
@@ -330,13 +461,17 @@ class DesignBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = AppDesign.of(context).marginLine;
+    final design = AppDesign.of(context);
+    final color = design.marginLine;
     // どのデザインでも同じ部品で包み、切り替えても一覧のスクロール位置を保つ。
     return DecoratedBox(
       decoration: color == null
           ? const BoxDecoration()
           : ShapeDecoration(shape: MarginLineBorder(color)),
-      child: child,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: design.ink),
+        child: child,
+      ),
     );
   }
 }

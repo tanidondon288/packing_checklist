@@ -78,7 +78,7 @@ class _TemplateEditScreenState extends State<TemplateEditScreen> {
     SwipeAction(
       label: 'カテゴリ',
       icon: Icons.folder_outlined,
-      color: AppDesign.of(context).secondary,
+      color: AppDesign.of(context).cardSecondary,
       onPressed: () => _changeCategoryOf(item),
     ),
     SwipeAction(

@@ -70,7 +70,7 @@ class _DesignOption extends StatelessWidget {
                 children: [
                   Icon(
                     selected ? Icons.check_circle : Icons.circle_outlined,
-                    color: selected ? design.primary : design.secondary,
+                    color: selected ? design.fab : design.secondary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -102,7 +102,7 @@ class _DesignOption extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: selected ? design.primary : design.separator,
+                    color: selected ? design.fab : design.separator,
                     width: selected ? 3 : 1,
                   ),
                 ),
@@ -147,7 +147,7 @@ class _DesignPreview extends StatelessWidget {
             style: checked
                 ? TextStyle(
                     decoration: TextDecoration.lineThrough,
-                    color: design.secondary,
+                    color: design.cardSecondary,
                   )
                 : null,
           ),

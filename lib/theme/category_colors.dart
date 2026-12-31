@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'app_design.dart';
@@ -7,7 +9,7 @@ import 'app_design.dart';
 /// [outline] は、背景に溶け込む色（明るいデザインの白など）を囲む線の色。不要なら null。
 typedef CategoryColors = ({Color background, Color foreground, Color? outline});
 
-/// カテゴリに選べる40色。キー（'red' など）をカテゴリに保存し、[label] を読み上げに使う。
+/// カテゴリに選べる45色。キー（'red' など）をカテゴリに保存し、[label] を読み上げに使う。
 ///
 /// 並びは選択画面に表示する順で、似た色が近くなるようにしている。
 /// 小さいラベルでも見分けられるよう、互いに似すぎない色を選んである。
@@ -25,7 +27,9 @@ const Map<String, ({String label, Color color})> categoryColorTable = {
   'red': (label: '赤', color: Color(0xFFDC2B2B)),
   'wine': (label: 'えんじ', color: Color(0xFF86123A)),
   'coral': (label: 'サーモン', color: Color(0xFFFF9488)),
+  'peach': (label: '桃色', color: Color(0xFFFFD0B0)),
   'orange': (label: 'オレンジ', color: Color(0xFFF27A00)),
+  'paleYellow': (label: '薄い黄', color: Color(0xFFFFF29A)),
   'yellow': (label: '黄', color: Color(0xFFFFDD33)),
   'paleGreen': (label: '薄緑', color: Color(0xFFC3F2A8)),
   'lime': (label: '黄緑', color: Color(0xFFA6D44A)),
@@ -37,11 +41,13 @@ const Map<String, ({String label, Color color})> categoryColorTable = {
   'mint': (label: 'ミント', color: Color(0xFF8FE0C4)),
   'teal': (label: '青緑', color: Color(0xFF008489)),
   'darkTeal': (label: '濃い青緑', color: Color(0xFF06404F)),
+  'paleBlue': (label: '薄い水色', color: Color(0xFFC2E6FF)),
   'cyan': (label: '水色', color: Color(0xFF55C8F5)),
   'slateBlue': (label: '青グレー', color: Color(0xFF6A8FC9)),
   'blue': (label: '青', color: Color(0xFF1670DA)),
   'royalBlue': (label: 'あざやかな青', color: Color(0xFF2B2BE3)),
   'navy': (label: '紺', color: Color(0xFF1D2F7A)),
+  'palePurple': (label: '薄紫', color: Color(0xFFE0CFFF)),
   'lavender': (label: '藤色', color: Color(0xFFB69CF0)),
   'violet': (label: '明るい紫', color: Color(0xFFB05CFF)),
   'purple': (label: '紫', color: Color(0xFF8636C4)),
@@ -50,6 +56,7 @@ const Map<String, ({String label, Color color})> categoryColorTable = {
   'fuchsia': (label: '赤紫', color: Color(0xFFF545EE)),
   'magenta': (label: '濃いピンク', color: Color(0xFFD41F82)),
   'hotPink': (label: '明るいピンク', color: Color(0xFFFF69B8)),
+  'palePink': (label: '薄いピンク', color: Color(0xFFFFDCEB)),
   'pink': (label: 'ピンク', color: Color(0xFFFFB3D1)),
   'dustyPink': (label: 'くすみピンク', color: Color(0xFFC67A8C)),
 };
@@ -74,16 +81,36 @@ String? currentCategoryColorKey(String? saved) {
   return categoryColorTable.containsKey(key) ? key : null;
 }
 
-/// 明るいデザインで、背景に溶け込むため線で囲む色。
-const Set<String> _outlinedOnLight = {
-  'white',
-  'cream',
-  'lightGray',
-  'paleGreen',
-};
+/// 2色の見た目の近さ。0 が同じ色で、大きいほど見分けやすい（OKLab という色の表し方での距離）。
+double _colorDistance(Color a, Color b) {
+  double linear(double v) =>
+      v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  List<double> lab(Color c) {
+    final (r, g, b) = (linear(c.r), linear(c.g), linear(c.b));
+    double cone(double x, double y, double z) =>
+        math.pow(x * r + y * g + z * b, 1 / 3).toDouble();
+    final l = cone(0.4122214708, 0.5363325363, 0.0514459929);
+    final m = cone(0.2119034982, 0.6806995451, 0.1073969566);
+    final s = cone(0.0883024619, 0.2817188376, 0.6299787005);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  }
 
-/// 暗いデザインで、背景に溶け込むため線で囲む色。
-const Set<String> _outlinedOnDark = {'black', 'darkBrown', 'darkTeal'};
+  final (x, y) = (lab(a), lab(b));
+  var sum = 0.0;
+  for (var i = 0; i < 3; i++) {
+    sum += math.pow(x[i] - y[i], 2);
+  }
+  return 100 * math.sqrt(sum);
+}
+
+/// [color] が [design] の背景かカードに溶け込むなら true。このときは線で囲む。
+bool _blendsIn(Color color, AppDesign design) =>
+    _colorDistance(color, design.background) < 12 ||
+    _colorDistance(color, design.card) < 12;
 
 const Color _darkText = Color(0xFF1A1A1A);
 
@@ -100,13 +127,14 @@ final Map<AppDesign, Map<String, CategoryColors>> _palettes = {};
 /// [design] で使うカテゴリの色。キーと並び順は [categoryColorTable] と同じ。
 Map<String, CategoryColors> categoryPaletteOf(AppDesign design) =>
     _palettes.putIfAbsent(design, () {
-      final outlined = design.isDark ? _outlinedOnDark : _outlinedOnLight;
       return {
         for (final MapEntry(:key, :value) in categoryColorTable.entries)
           key: (
             background: value.color,
             foreground: _textColorOn(value.color),
-            outline: outlined.contains(key) ? design.secondary : null,
+            outline: _blendsIn(value.color, design)
+                ? design.labelOutline
+                : null,
           ),
       };
     });

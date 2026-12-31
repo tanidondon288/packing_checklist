@@ -72,14 +72,14 @@ void main() {
       final design = AppDesign.byId(id);
       final pairs = {
         '文字': (design.ink, design.background),
-        'カードの文字': (design.ink, design.card),
+        'カードの文字': (design.cardInk, design.card),
         'ボタンの文字': (design.primary, design.card),
         '塗りつぶしたボタンの文字': (design.onPrimary, design.primary),
         '＋ボタン': (design.onFab, design.fab),
         // 「シンプル」の補足の文字は、以前からの薄いグレーのままにする。
         if (id != AppDesignId.simple) ...{
           '補足': (design.secondary, design.background),
-          'カードの補足': (design.secondary, design.card),
+          'カードの補足': (design.cardSecondary, design.card),
           '進み具合0%': (design.progressColor(0), design.background),
           '進み具合50%': (design.progressColor(0.5), design.background),
           '完了': (design.complete, design.background),
@@ -91,7 +91,7 @@ void main() {
 
       final palette = categoryPaletteOf(design);
       expect(palette.keys, orderedEquals(categoryColorTable.keys));
-      expect(palette.values.map((c) => c.background).toSet(), hasLength(40));
+      expect(palette.values.map((c) => c.background).toSet(), hasLength(45));
       for (final MapEntry(:key, value: colors) in palette.entries) {
         expect(
           contrast(colors.background, colors.foreground),
