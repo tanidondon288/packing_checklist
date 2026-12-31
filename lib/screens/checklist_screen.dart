@@ -16,6 +16,8 @@ import '../widgets/selection_mode.dart';
 import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
 import 'design_screen.dart';
+import 'review_edit_screen.dart';
+import 'reviews_screen.dart';
 import 'templates_screen.dart';
 
 /// 持ち物の一覧画面。表示中のチェックリストの持ち物をカテゴリごとに表示する。
@@ -32,7 +34,13 @@ class ChecklistScreen extends StatefulWidget {
 enum _MenuAction { rename, delete }
 
 /// 画面右上の「⋮」メニューの選択肢。
-enum _ScreenAction { addFromTemplate, saveAsTemplate, select, uncheckAll }
+enum _ScreenAction {
+  addFromTemplate,
+  saveAsTemplate,
+  select,
+  uncheckAll,
+  review,
+}
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
   AppStore get _store => widget.store;
@@ -310,6 +318,20 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _showMessage('テンプレート「${template.name}」を作りました（${template.items.length} 個）');
   }
 
+  /// 表示中のチェックリストの振り返りを開く。
+  void _openReview() {
+    final checklist = _store.currentChecklist;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ReviewEditScreen(
+          store: _store,
+          checklist: checklist,
+          review: _store.reviewOf(checklist),
+        ),
+      ),
+    );
+  }
+
   // ---------- チェックリストの管理（メニュー） ----------
 
   /// メニューを閉じる。メニューから別の画面やダイアログを開く前に呼ぶ。
@@ -449,6 +471,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             ),
             const Divider(),
             ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('振り返りの記録'),
+              onTap: () => _openScreen((store) => ReviewsScreen(store: store)),
+            ),
+            ListTile(
               leading: const Icon(Icons.label_outline),
               title: const Text('カテゴリの編集'),
               onTap: () =>
@@ -515,6 +542,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                         _startSelecting();
                       case _ScreenAction.uncheckAll:
                         _uncheckAll(checkedCount);
+                      case _ScreenAction.review:
+                        _openReview();
                     }
                   },
                   itemBuilder: (context) => [
@@ -536,6 +565,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                       value: _ScreenAction.uncheckAll,
                       enabled: checkedCount > 0,
                       child: const Text('チェックを一括解除'),
+                    ),
+                    PopupMenuItem(
+                      value: _ScreenAction.review,
+                      enabled: items.isNotEmpty,
+                      child: const Text('旅行を振り返る'),
                     ),
                   ],
                 ),

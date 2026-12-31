@@ -4,6 +4,7 @@ import 'app_shape_id.dart';
 import 'checklist.dart';
 import 'item_category.dart';
 import 'packing_template.dart';
+import 'trip_review.dart';
 
 /// 持ち物を追加するときに最初から選ばれているカテゴリの、初期の名前。
 const String uncategorizedName = '未分類';
@@ -20,7 +21,8 @@ class AppData {
     this.designId = AppDesignId.simple,
     this.shapeId = AppShapeId.auto,
     this.sampleTemplatesVersion = 0,
-  }) {
+    List<TripReview>? reviews,
+  }) : reviews = reviews ?? [] {
     _normalize();
     if (sampleTemplatesVersion < currentSampleTemplatesVersion) {
       _addSampleTemplates();
@@ -70,6 +72,10 @@ class AppData {
       shapeId: AppShapeId.fromName(json['shape'] as String?),
       // この項目がない古い保存データでは 0 になり、テンプレートが追加される。
       sampleTemplatesVersion: json['sampleTemplatesVersion'] as int? ?? 0,
+      // この項目がない古い保存データでは、振り返りの記録なしとして扱う。
+      reviews: json['reviews'] == null
+          ? null
+          : parseList('reviews', TripReview.fromJson),
     );
   }
 
@@ -77,6 +83,9 @@ class AppData {
   final List<ItemCategory> categories;
   final List<Checklist> checklists;
   final List<PackingTemplate> templates;
+
+  /// 旅行の振り返りの記録。新しいものから順に並ぶ。
+  final List<TripReview> reviews;
   String currentChecklistId;
 
   /// 「未分類」カテゴリのID。持ち物の追加時に最初から選ばれ、
@@ -109,6 +118,7 @@ class AppData {
     'design': designId.name,
     'shape': shapeId.name,
     'sampleTemplatesVersion': sampleTemplatesVersion,
+    'reviews': reviews.map((review) => review.toJson()).toList(),
   };
 
   /// [sampleTemplates] のうち、保存データの版より新しく、同じ名前がまだないものを追加する。
@@ -175,6 +185,13 @@ class AppData {
     final fallbackId = defaultCategoryId;
     for (final checklist in checklists) {
       for (final item in checklist.items) {
+        if (!categoryIds.contains(item.categoryId)) {
+          item.categoryId = fallbackId;
+        }
+      }
+    }
+    for (final review in reviews) {
+      for (final item in [...review.unused, ...review.missing]) {
         if (!categoryIds.contains(item.categoryId)) {
           item.categoryId = fallbackId;
         }

@@ -10,6 +10,7 @@ import '../models/checklist.dart';
 import '../models/item_category.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
+import '../models/trip_review.dart';
 import 'app_storage.dart';
 import 'reorder.dart';
 
@@ -36,6 +37,7 @@ class AppStore extends ChangeNotifier {
   List<ItemCategory> get categories => _data.categories;
   List<Checklist> get checklists => _data.checklists;
   List<PackingTemplate> get templates => _data.templates;
+  List<TripReview> get reviews => _data.reviews;
   Checklist get currentChecklist => _data.currentChecklist;
 
   /// 「未分類」カテゴリのID。持ち物の追加時に最初から選ばれる。
@@ -129,6 +131,7 @@ class AppStore extends ChangeNotifier {
 
   void renameChecklist(Checklist checklist, String name) {
     checklist.name = name;
+    reviewOf(checklist)?.name = name;
     _changed();
   }
 
@@ -256,7 +259,10 @@ class AppStore extends ChangeNotifier {
     List<TemplateItem> templateItems, {
     String? checklistName,
   }) {
-    if (checklistName != null) currentChecklist.name = checklistName;
+    if (checklistName != null) {
+      currentChecklist.name = checklistName;
+      reviewOf(currentChecklist)?.name = checklistName;
+    }
     currentChecklist.items.addAll(templateItems.map(_itemFromTemplate));
     _changed();
   }
@@ -342,6 +348,7 @@ class AppStore extends ChangeNotifier {
     final allItems = <CategorizedItem>[
       for (final checklist in checklists) ...checklist.items,
       for (final template in templates) ...template.items,
+      for (final review in reviews) ...[...review.unused, ...review.missing],
     ];
     for (final item in allItems) {
       if (ids.contains(item.categoryId)) {
@@ -477,6 +484,127 @@ class AppStore extends ChangeNotifier {
     TemplateItem? before,
   }) {
     _moveIn(template.items, item, categoryId, after, before);
+    _changed();
+  }
+
+  // ---------- 旅行の振り返り ----------
+
+  /// [checklist] の振り返り。まだなければ null を返す。
+  TripReview? reviewOf(Checklist checklist) =>
+      reviews.where((review) => review.checklistId == checklist.id).firstOrNull;
+
+  /// [checklist] の振り返りを保存する。すでにあれば、その内容を置き換える。
+  TripReview saveReview(
+    Checklist checklist, {
+    required List<ReviewItem> unused,
+    required List<ReviewItem> missing,
+  }) {
+    final existing = reviewOf(checklist);
+    if (existing != null) {
+      updateReview(existing, unused: unused, missing: missing);
+      return existing;
+    }
+    final review = TripReview(
+      checklistId: checklist.id,
+      name: checklist.name,
+      unused: unused,
+      missing: missing,
+    );
+    reviews.insert(0, review);
+    _changed();
+    return review;
+  }
+
+  /// 振り返りの内容を置き換える。元のチェックリストが削除されていても使える。
+  void updateReview(
+    TripReview review, {
+    required List<ReviewItem> unused,
+    required List<ReviewItem> missing,
+  }) {
+    review.unused = unused;
+    review.missing = missing;
+    _changed();
+  }
+
+  void deleteReview(TripReview review) {
+    reviews.remove(review);
+    _changed();
+  }
+
+  /// 足りなかった物のうち、同じ名前がまだ [template] にないもの。
+  List<ReviewItem> itemsToAdd(TripReview review, PackingTemplate template) {
+    final names = template.items.map((item) => item.name).toSet();
+    return review.missing.where((item) => !names.contains(item.name)).toList();
+  }
+
+  /// 使わなかった物のうち、同じ名前が [template] にあるもの。
+  List<ReviewItem> itemsToRemove(TripReview review, PackingTemplate template) {
+    final names = template.items.map((item) => item.name).toSet();
+    return review.unused.where((item) => names.contains(item.name)).toList();
+  }
+
+  /// [review] の旅行で使ったと思われるテンプレート。
+  ///
+  /// 元のチェックリストと持ち物の名前が最もよく重なるものを選ぶ。
+  /// チェックリストが削除済みのときや、重なりがないときは null を返す。
+  PackingTemplate? suggestedTemplateFor(TripReview review) {
+    final checklist = checklists
+        .where((checklist) => checklist.id == review.checklistId)
+        .firstOrNull;
+    if (checklist == null) return null;
+
+    final names = checklist.items.map((item) => item.name).toSet();
+    PackingTemplate? best;
+    var bestScore = 0.0;
+    for (final template in templates) {
+      final templateNames = template.items.map((item) => item.name).toSet();
+      final common = names.intersection(templateNames).length;
+      if (common == 0) continue;
+      final score = common / names.union(templateNames).length;
+      if (score > bestScore) {
+        best = template;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  /// 選んだ物を [template] に反映する。[remove] と同じ名前の持ち物を削除し、[add] を追加する。
+  ///
+  /// [restoreTemplateContents] で元に戻せるように、反映する前の持ち物を返す。
+  List<TemplateItem> applyToTemplate(
+    PackingTemplate template, {
+    required Iterable<ReviewItem> add,
+    required Iterable<ReviewItem> remove,
+  }) {
+    final before = List.of(template.items);
+    final removedNames = remove.map((item) => item.name).toSet();
+    template.items
+      ..removeWhere((item) => removedNames.contains(item.name))
+      ..addAll(
+        add.map(
+          (item) => TemplateItem(name: item.name, categoryId: item.categoryId),
+        ),
+      );
+    _changed();
+    return before;
+  }
+
+  /// テンプレートの持ち物を [items] に戻す。
+  void restoreTemplateContents(
+    PackingTemplate template,
+    List<TemplateItem> items,
+  ) {
+    template.items
+      ..clear()
+      ..addAll(items);
+    // 戻すまでの間にカテゴリが削除されていたら、「未分類」に入れる。
+    final categoryIds = categories.map((category) => category.id).toSet();
+    for (final item in template.items) {
+      if (!categoryIds.contains(item.categoryId)) {
+        item.categoryId = defaultCategoryId;
+      }
+    }
     _changed();
   }
 
