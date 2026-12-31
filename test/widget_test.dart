@@ -566,7 +566,7 @@ void main() {
     expect(uncheckAll.enabled, isFalse);
   });
 
-  testWidgets('右上のメニューは、テンプレート・選択・一括解除の3つだけ', (tester) async {
+  testWidgets('右上のメニューは、テンプレート・選択・一括解除・振り返りだけ', (tester) async {
     await startApp(tester);
     await tester.tap(find.byTooltip('その他の操作'));
     await tester.pumpAndSettle();
@@ -579,7 +579,13 @@ void main() {
           ),
         )
         .map((text) => text.data);
-    expect(labels, ['テンプレートから追加', 'テンプレートとして保存', '選択（削除・カテゴリ変更）', 'チェックを一括解除']);
+    expect(labels, [
+      'テンプレートから追加',
+      'テンプレートとして保存',
+      '選択（削除・カテゴリ変更）',
+      'チェックを一括解除',
+      '旅行を振り返る',
+    ]);
   });
 
   testWidgets('一括解除は確認してからチェックを外す', (tester) async {
