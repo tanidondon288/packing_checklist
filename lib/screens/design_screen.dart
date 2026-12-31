@@ -4,6 +4,7 @@ import '../data/app_store.dart';
 import '../models/app_design_id.dart';
 import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
+import '../theme/category_colors.dart';
 import '../widgets/grouped_item_list.dart';
 
 /// アプリ全体のデザインを選ぶ画面。タップすると、すぐに全画面へ適用して保存する。

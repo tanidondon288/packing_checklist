@@ -4,6 +4,7 @@ import '../data/app_store.dart';
 import '../models/item_category.dart';
 import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
+import '../theme/category_colors.dart';
 import '../widgets/category_color_picker.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';

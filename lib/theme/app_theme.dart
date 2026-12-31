@@ -3,83 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/app_design_id.dart';
 import '../models/item_category.dart';
 import 'app_design.dart';
-
-/// カテゴリのラベルの色。背景 [background] と文字 [foreground] の組み合わせ。
-typedef CategoryColors = ({Color background, Color foreground});
-
-/// カテゴリに選べる色。キー（'coral' など）をカテゴリに保存する。
-///
-/// 並びは選択画面に表示する順で、似た色が近くなるようにしている。
-/// 色を選んでいないカテゴリには、[_autoColorKeys] の色を自動で割り当てる。
-const Map<String, CategoryColors> categoryPalette = {
-  'red': (background: Color(0xFFFCEBEB), foreground: Color(0xFFA32D2D)),
-  'coral': (background: Color(0xFFFAECE7), foreground: Color(0xFF993C1D)),
-  'amber': (background: Color(0xFFFAEEDA), foreground: Color(0xFF854F0B)),
-  'yellow': (background: Color(0xFFFFF6B8), foreground: Color(0xFF6B5900)),
-  'brown': (background: Color(0xFFEADCD0), foreground: Color(0xFF5E3A1E)),
-  'green': (background: Color(0xFFEAF3DE), foreground: Color(0xFF3B6D11)),
-  'teal': (background: Color(0xFFE1F5EE), foreground: Color(0xFF0F6E56)),
-  'cyan': (background: Color(0xFFD5F3FA), foreground: Color(0xFF0B6A80)),
-  'blue': (background: Color(0xFFE6F1FB), foreground: Color(0xFF185FA5)),
-  'navy': (background: Color(0xFFD6DEF2), foreground: Color(0xFF1F3266)),
-  'purple': (background: Color(0xFFEEEDFE), foreground: Color(0xFF534AB7)),
-  'violet': (background: Color(0xFFF7E0FA), foreground: Color(0xFF8E2A9E)),
-  'pink': (background: Color(0xFFFBEAF0), foreground: Color(0xFF993556)),
-  'gray': (background: Color(0xFFE9E9EE), foreground: Color(0xFF5F5E5A)),
-  'black': (background: Color(0xFFD0D0D6), foreground: Color(0xFF2B2B30)),
-  // ここから下は、背景をはっきりさせた濃いめの色。
-  'deepRed': (background: Color(0xFFF5A3A3), foreground: Color(0xFF6E1414)),
-  'deepOrange': (background: Color(0xFFFFB68A), foreground: Color(0xFF6B2A00)),
-  'deepYellow': (background: Color(0xFFFFD95A), foreground: Color(0xFF5C4300)),
-  'deepLime': (background: Color(0xFFC8E06A), foreground: Color(0xFF3F4F00)),
-  'deepGreen': (background: Color(0xFF8FD19A), foreground: Color(0xFF0F4A1E)),
-  'deepTeal': (background: Color(0xFF7FD3C6), foreground: Color(0xFF00463D)),
-  'deepBlue': (background: Color(0xFF8FC1F5), foreground: Color(0xFF0B3A6B)),
-  'deepIndigo': (background: Color(0xFFA9B0F5), foreground: Color(0xFF262B7A)),
-  'deepPurple': (background: Color(0xFFD3A3EE), foreground: Color(0xFF4D1470)),
-  'deepPink': (background: Color(0xFFF79CC4), foreground: Color(0xFF6E0F41)),
-};
-
-/// 暗いデザインで使う、カテゴリの色。ここにない濃いめの色は、明るいデザインと同じ色を使う。
-const Map<String, CategoryColors> _darkCategoryPalette = {
-  'red': (background: Color(0xFF54242A), foreground: Color(0xFFFFB3B3)),
-  'coral': (background: Color(0xFF4A2A20), foreground: Color(0xFFFFB59C)),
-  'amber': (background: Color(0xFF4A3413), foreground: Color(0xFFFFCB80)),
-  'yellow': (background: Color(0xFF454010), foreground: Color(0xFFF5E663)),
-  'brown': (background: Color(0xFF3D2E25), foreground: Color(0xFFD9B79C)),
-  'green': (background: Color(0xFF2B4019), foreground: Color(0xFFB5DE8A)),
-  'teal': (background: Color(0xFF14443A), foreground: Color(0xFF86E0C6)),
-  'cyan': (background: Color(0xFF0F4552), foreground: Color(0xFF86E3F7)),
-  'blue': (background: Color(0xFF1D3A56), foreground: Color(0xFF9CD0FF)),
-  'navy': (background: Color(0xFF232E5C), foreground: Color(0xFFA9B8F5)),
-  'purple': (background: Color(0xFF37306B), foreground: Color(0xFFC5BEFF)),
-  'violet': (background: Color(0xFF4D2257), foreground: Color(0xFFF0A8FC)),
-  'pink': (background: Color(0xFF52253A), foreground: Color(0xFFFFAFCB)),
-  'gray': (background: Color(0xFF39414D), foreground: Color(0xFFC9D0DB)),
-  'black': (background: Color(0xFF0A0C10), foreground: Color(0xFFA9B1BD)),
-};
-
-final Map<String, CategoryColors> _paletteForDark = {
-  ...categoryPalette,
-  ..._darkCategoryPalette,
-};
-
-/// 背景がクリーム色のデザインで使う、カテゴリの色。淡い色が背景に溶け込まないよう、少し濃くする。
-final Map<String, CategoryColors> _paletteForCream = {
-  for (final MapEntry(:key, value: colors) in categoryPalette.entries)
-    key: _darkCategoryPalette.containsKey(key)
-        ? (
-            background: Color.lerp(colors.background, colors.foreground, 0.12)!,
-            foreground: colors.foreground,
-          )
-        : colors,
-};
-
-/// [design] で使うカテゴリの色。キーと並び順は [categoryPalette] と同じ。
-Map<String, CategoryColors> categoryPaletteOf(AppDesign design) {
-  if (design.isDark) return _paletteForDark;
-  return design.strongLabels ? _paletteForCream : categoryPalette;
-}
+import 'category_colors.dart';
 
 /// 色を選んでいないカテゴリに、並び順で割り当てる色。
 const List<String> _autoColorKeys = [
@@ -101,8 +25,8 @@ String categoryColorKeyOf(
   required List<ItemCategory> categories,
   required String defaultCategoryId,
 }) {
-  final chosen = category.colorKey;
-  if (chosen != null && categoryPalette.containsKey(chosen)) return chosen;
+  final chosen = currentCategoryColorKey(category.colorKey);
+  if (chosen != null) return chosen;
   if (category.id == defaultCategoryId) return 'gray';
   final index = categories
       .where((c) => c.id != defaultCategoryId)
@@ -128,7 +52,8 @@ CategoryColors categoryColorsOf(
 
 /// 新しいカテゴリに最初に選んでおく色。まだ使われていない色を優先する。
 ///
-/// [_autoColorKeys] を使い切ったら、グレー以外の残りの色から選ぶ。
+/// [_autoColorKeys] を使い切ったら、残りの色から選ぶ。白や黒などの
+/// 無彩色と茶系（先頭の10色）は後回しにし、「未分類」のグレーは勧めない。
 String suggestedColorKey({
   required List<ItemCategory> categories,
   required String defaultCategoryId,
@@ -143,7 +68,8 @@ String suggestedColorKey({
   };
   final candidates = [
     ..._autoColorKeys,
-    ...categoryPalette.keys.where((key) => key != 'gray'),
+    ...categoryColorTable.keys.skip(10),
+    ...categoryColorTable.keys.take(10).where((key) => key != 'gray'),
   ];
   return candidates.firstWhere(
     (key) => !used.contains(key),
