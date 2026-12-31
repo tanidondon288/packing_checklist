@@ -149,6 +149,18 @@ void main() {
       expect(used, categoryPalette.keys.toSet());
     });
 
+    test('カテゴリの色は25色で、重複がなく、文字が読みやすい', () {
+      expect(categoryPalette, hasLength(25));
+      expect(categoryPalette.values.toSet(), hasLength(25));
+      for (final MapEntry(:key, value: colors) in categoryPalette.entries) {
+        // 背景と文字の明るさの比。4.5 以上が読みやすさの目安。
+        final contrast =
+            (colors.background.computeLuminance() + 0.05) /
+            (colors.foreground.computeLuminance() + 0.05);
+        expect(contrast, greaterThanOrEqualTo(4.5), reason: key);
+      }
+    });
+
     test('同じ名前は使用済みと判定し、自分自身の名前は除く', () async {
       final store = await loadedStore();
       final clothes = categoryNamed(store, '衣類');

@@ -79,6 +79,8 @@ Future<String?> showCategoryColorDialog(
     context: context,
     builder: (context) => AlertDialog(
       title: Text('「$categoryName」の色'),
+      // 画面を横向きにしたときなど、高さが足りなければスクロールできるようにする。
+      scrollable: true,
       content: CategoryColorPicker(
         selectedKey: currentKey,
         onSelected: (key) => Navigator.of(context).pop(key),
