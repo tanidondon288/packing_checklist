@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:packing_checklist/data/domestic_template.dart';
 import 'package:packing_checklist/main.dart';
+import 'package:packing_checklist/models/app_design_id.dart';
+import 'package:packing_checklist/theme/app_design.dart';
 import 'package:packing_checklist/theme/category_colors.dart';
 import 'package:packing_checklist/widgets/category_color_picker.dart';
 import 'package:packing_checklist/widgets/grouped_item_list.dart';
@@ -1131,6 +1133,22 @@ void main() {
 
       expect(dotColorOf('書類'), categoryColorTable['blue']!.color);
       expect(dotOf('書類').hasOutline, isFalse);
+    });
+
+    testWidgets('色の丸は、線ありなら細い線を付け、線なしならどの色にも付けない', (tester) async {
+      final palette = categoryPaletteOf(AppDesign.byId(AppDesignId.simple));
+      for (final colors in palette.values) {
+        for (final hasOutline in [true, false]) {
+          await tester.pumpWidget(
+            Center(
+              child: CategoryColorDot(colors: colors, hasOutline: hasOutline),
+            ),
+          );
+          final box = tester.widget<Container>(find.byType(Container));
+          final border = (box.decoration! as BoxDecoration).border;
+          expect(border?.top.width, hasOutline ? 1 : null);
+        }
+      }
     });
 
     testWidgets('同じ名前のカテゴリは追加できない', (tester) async {
