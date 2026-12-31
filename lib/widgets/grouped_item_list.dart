@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -155,7 +157,7 @@ class CardSegment extends StatelessWidget {
       borderRadius: corners(
         design.frame == null
             ? design.cardRadius
-            : design.cardRadius - design.frameWidth,
+            : math.max(0, design.cardRadius - design.frameWidth),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -197,11 +199,13 @@ class CardSegment extends StatelessWidget {
 
     final stripe = design.stripe;
     if (stripe != null) {
-      row = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: stripe, width: 5)),
-        ),
+      row = CustomPaint(
+        foregroundPainter: _StripePainter(stripe, joinsAbove: !roundTop),
+        child: row,
+      );
+      // 角の丸いカードから、線がはみ出さないようにする。
+      row = ClipRRect(
+        clipper: _CardClipper(corners(design.cardRadius)),
         child: row,
       );
     }
@@ -216,6 +220,46 @@ class CardSegment extends StatelessWidget {
       child: row,
     );
   }
+}
+
+/// カードの左の線。[joinsAbove] なら上の行に少し重ねて描き、境目で途切れて見えるのを防ぐ。
+class _StripePainter extends CustomPainter {
+  const _StripePainter(this.color, {required this.joinsAbove});
+
+  final Color color;
+  final bool joinsAbove;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Rect.fromLTRB(0, joinsAbove ? -1 : 0, 5, size.height),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_StripePainter oldDelegate) =>
+      color != oldDelegate.color || joinsAbove != oldDelegate.joinsAbove;
+}
+
+/// カードの丸い角だけを切り取る。
+///
+/// 次の行とつながる側は少し外まで残し、行の境目で線が途切れて見えるのを防ぐ。
+class _CardClipper extends CustomClipper<RRect> {
+  const _CardClipper(this.corners);
+
+  final BorderRadius corners;
+
+  @override
+  RRect getClip(Size size) => corners.toRRect(
+    Rect.fromLTRB(
+      0,
+      corners.topLeft == Radius.zero ? -1 : 0,
+      size.width,
+      size.height + (corners.bottomLeft == Radius.zero ? 1 : 0),
+    ),
+  );
+
+  @override
+  bool shouldReclip(_CardClipper oldClipper) => corners != oldClipper.corners;
 }
 
 /// 点線の区切り線。

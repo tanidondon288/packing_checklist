@@ -1,5 +1,6 @@
 import '../data/domestic_template.dart';
 import 'app_design_id.dart';
+import 'app_shape_id.dart';
 import 'checklist.dart';
 import 'item_category.dart';
 import 'packing_template.dart';
@@ -17,6 +18,7 @@ class AppData {
     required this.defaultCategoryId,
     this.showUncheckedOnly = false,
     this.designId = AppDesignId.simple,
+    this.shapeId = AppShapeId.auto,
     this.sampleTemplatesVersion = 0,
   }) {
     _normalize();
@@ -65,6 +67,7 @@ class AppData {
       defaultCategoryId: json['defaultCategoryId'] as String? ?? '',
       showUncheckedOnly: json['showUncheckedOnly'] as bool? ?? false,
       designId: AppDesignId.fromName(json['design'] as String?),
+      shapeId: AppShapeId.fromName(json['shape'] as String?),
       // この項目がない古い保存データでは 0 になり、テンプレートが追加される。
       sampleTemplatesVersion: json['sampleTemplatesVersion'] as int? ?? 0,
     );
@@ -86,6 +89,9 @@ class AppData {
   /// アプリ全体のデザイン。
   AppDesignId designId;
 
+  /// チェックボックスやカードなどの形。
+  AppShapeId shapeId;
+
   /// 追加済みのテンプレートの版。[currentSampleTemplatesVersion] を参照。
   int sampleTemplatesVersion;
 
@@ -101,6 +107,7 @@ class AppData {
     'defaultCategoryId': defaultCategoryId,
     'showUncheckedOnly': showUncheckedOnly,
     'design': designId.name,
+    'shape': shapeId.name,
     'sampleTemplatesVersion': sampleTemplatesVersion,
   };
 

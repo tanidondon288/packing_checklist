@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_design_id.dart';
+import '../models/app_shape_id.dart';
 
 /// 一覧の行の並べ方。
 enum RowStyle {
@@ -53,6 +54,8 @@ class AppDesign extends ThemeExtension<AppDesign> {
     this.checkedOutline,
     this.dashedSeparator = false,
     this.buttonRadius,
+    this.chipRadius,
+    this.selectionShape = const CircleBorder(),
     this.marginLine,
   }) : cardInk = cardInk ?? ink,
        cardSecondary = cardSecondary ?? secondary;
@@ -61,8 +64,14 @@ class AppDesign extends ThemeExtension<AppDesign> {
   static AppDesign of(BuildContext context) =>
       Theme.of(context).extension<AppDesign>() ?? _designs[AppDesignId.simple]!;
 
-  /// [id] のデザイン。
-  static AppDesign byId(AppDesignId id) => _designs[id]!;
+  /// [id] のデザイン。[shape] を選ぶと、色や飾りはそのままで角の丸みだけを変える。
+  static AppDesign byId(AppDesignId id, [AppShapeId shape = AppShapeId.auto]) =>
+      _shapedDesigns.putIfAbsent((
+        id,
+        shape,
+      ), () => _designs[id]!._withShape(shape));
+
+  static final Map<(AppDesignId, AppShapeId), AppDesign> _shapedDesigns = {};
 
   /// 暗い背景のデザインなら true。
   final bool isDark;
@@ -123,7 +132,7 @@ class AppDesign extends ThemeExtension<AppDesign> {
   final double dialogRadius;
   final double menuRadius;
   final OutlinedBorder checkboxShape;
-  final ShapeBorder fabShape;
+  final OutlinedBorder fabShape;
 
   final RowStyle rowStyle;
 
@@ -146,6 +155,12 @@ class AppDesign extends ThemeExtension<AppDesign> {
   /// ボタンの角の丸み。null のときは標準の形（両端が半円）。
   final double? buttonRadius;
 
+  /// カテゴリを選ぶ小さなボタンの角の丸み。null のときは標準の形。
+  final double? chipRadius;
+
+  /// 選択モードで使うチェックボックスの形。
+  final OutlinedBorder selectionShape;
+
   /// 画面の左に引く、ノートの余白の線の色。null のときは引かない。
   final Color? marginLine;
 
@@ -161,6 +176,95 @@ class AppDesign extends ThemeExtension<AppDesign> {
       }
     }
     return progressStops.last.$2;
+  }
+
+  /// 角の丸みを [shape] に合わせて変えたデザインを返す。
+  AppDesign _withShape(AppShapeId shape) => switch (shape) {
+    AppShapeId.auto => this,
+    AppShapeId.square => _reshaped(
+      card: 0,
+      label: 0,
+      dialog: 0,
+      menu: 0,
+      button: 0,
+      chip: 0,
+      checkbox: const RoundedRectangleBorder(),
+      fab: const RoundedRectangleBorder(),
+    ),
+    AppShapeId.rounded => _reshaped(
+      card: 12,
+      label: 7,
+      dialog: 14,
+      menu: 10,
+      button: 10,
+      chip: 8,
+      checkbox: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(5)),
+      ),
+      fab: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+    ),
+    AppShapeId.round => _reshaped(
+      card: 22,
+      label: 20,
+      dialog: 26,
+      menu: 18,
+      button: null,
+      chip: 20,
+      checkbox: const CircleBorder(),
+      fab: const CircleBorder(),
+    ),
+  };
+
+  AppDesign _reshaped({
+    required double card,
+    required double label,
+    required double dialog,
+    required double menu,
+    required double? button,
+    required double chip,
+    required OutlinedBorder checkbox,
+    required OutlinedBorder fab,
+  }) {
+    return AppDesign(
+      background: background,
+      card: this.card,
+      ink: ink,
+      cardInk: cardInk,
+      secondary: secondary,
+      cardSecondary: cardSecondary,
+      separator: separator,
+      track: track,
+      outline: outline,
+      primary: primary,
+      onPrimary: onPrimary,
+      fab: this.fab,
+      onFab: onFab,
+      checkFill: checkFill,
+      checkMark: checkMark,
+      complete: complete,
+      progressStops: progressStops,
+      isDark: isDark,
+      rowStyle: rowStyle,
+      frame: frame,
+      frameWidth: frameWidth,
+      framedLabels: framedLabels,
+      stripe: stripe,
+      checkedOutline: checkedOutline,
+      dashedSeparator: dashedSeparator,
+      marginLine: marginLine,
+      cardRadius: card,
+      labelRadius: label,
+      dialogRadius: dialog,
+      menuRadius: menu,
+      buttonRadius: button,
+      chipRadius: chip,
+      checkboxShape: checkbox,
+      selectionShape: checkbox,
+      // ＋ボタンを囲む線があるデザインでは、線を残す。
+      fabShape: fab.copyWith(side: fabShape.side),
+    );
   }
 
   @override

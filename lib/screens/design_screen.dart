@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/app_design_id.dart';
+import '../models/app_shape_id.dart';
 import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
 import '../theme/category_colors.dart';
 import '../widgets/grouped_item_list.dart';
 
-/// アプリ全体のデザインを選ぶ画面。タップすると、すぐに全画面へ適用して保存する。
+/// アプリ全体の形と色を、別々に選ぶ画面。タップすると、すぐに全画面へ適用して保存する。
 class DesignScreen extends StatelessWidget {
   const DesignScreen({super.key, required this.store});
 
@@ -24,10 +25,26 @@ class DesignScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 32),
             children: [
               const Text('タップすると、すぐに切り替わります。'),
+              const _SectionTitle('形'),
+              Row(
+                children: [
+                  for (final shape in AppShapeId.values)
+                    Expanded(
+                      child: _ShapeOption(
+                        key: ValueKey('shape-${shape.name}'),
+                        shape: shape,
+                        selected: shape == store.shapeId,
+                        onTap: () => store.setShape(shape),
+                      ),
+                    ),
+                ],
+              ),
+              const _SectionTitle('色'),
               for (final id in AppDesignId.values)
                 _DesignOption(
                   key: ValueKey('design-${id.name}'),
                   id: id,
+                  shape: store.shapeId,
                   selected: id == store.designId,
                   onTap: () => store.setDesign(id),
                 ),
@@ -39,16 +56,106 @@ class DesignScreen extends StatelessWidget {
   }
 }
 
+/// 「形」「色」の見出し。
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+/// 形1つ分のボタン。形の絵と名前を縦に並べる。
+class _ShapeOption extends StatelessWidget {
+  const _ShapeOption({
+    super.key,
+    required this.shape,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppShapeId shape;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final design = AppDesign.of(context);
+    final radius = switch (shape) {
+      AppShapeId.auto => null,
+      AppShapeId.square => 0.0,
+      AppShapeId.rounded => 6.0,
+      AppShapeId.round => 11.0,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: design.card,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: selected ? design.fab : design.separator,
+              width: selected ? 3 : 1,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                children: [
+                  if (radius == null)
+                    Icon(Icons.auto_awesome, size: 22, color: design.cardInk)
+                  else
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: design.cardInk, width: 2),
+                        borderRadius: BorderRadius.circular(radius),
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    shape.label,
+                    style: TextStyle(color: design.cardInk, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// デザイン1つ分の、名前と見本。
+
 class _DesignOption extends StatelessWidget {
   const _DesignOption({
     super.key,
     required this.id,
+    required this.shape,
     required this.selected,
     required this.onTap,
   });
 
   final AppDesignId id;
+  final AppShapeId shape;
   final bool selected;
   final VoidCallback onTap;
 
@@ -112,7 +219,7 @@ class _DesignOption extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: IgnorePointer(
                       child: Theme(
-                        data: appThemeOf(id),
+                        data: appThemeOf(id, shape),
                         child: const _DesignPreview(),
                       ),
                     ),

@@ -40,7 +40,7 @@ class _PackingChecklistAppState extends State<PackingChecklistApp> {
       builder: (context, home) => MaterialApp(
         title: '持ち物チェック',
         debugShowCheckedModeBanner: false,
-        theme: appThemeOf(_store.designId),
+        theme: appThemeOf(_store.designId, _store.shapeId),
         themeAnimationStyle: AnimationStyle.noAnimation,
         home: home,
       ),

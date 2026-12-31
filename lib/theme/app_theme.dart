@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_design_id.dart';
+import '../models/app_shape_id.dart';
 import '../models/item_category.dart';
 import 'app_design.dart';
 import 'category_colors.dart';
@@ -81,11 +82,14 @@ String suggestedColorKey({
   );
 }
 
-final Map<AppDesignId, ThemeData> _themes = {};
+final Map<(AppDesignId, AppShapeId), ThemeData> _themes = {};
 
-/// [id] のデザインの、アプリ全体の見た目の設定。一度作ったものは使い回す。
-ThemeData appThemeOf(AppDesignId id) =>
-    _themes.putIfAbsent(id, () => _buildTheme(AppDesign.byId(id)));
+/// [id] のデザインを [shape] の形にした、アプリ全体の見た目の設定。一度作ったものは使い回す。
+ThemeData appThemeOf(AppDesignId id, [AppShapeId shape = AppShapeId.auto]) =>
+    _themes.putIfAbsent((
+      id,
+      shape,
+    ), () => _buildTheme(AppDesign.byId(id, shape)));
 
 ThemeData _buildTheme(AppDesign design) {
   final colorScheme =
@@ -108,6 +112,7 @@ ThemeData _buildTheme(AppDesign design) {
   final frameSide = frame == null
       ? BorderSide.none
       : BorderSide(color: frame, width: design.frameWidth);
+  final chipRadius = design.chipRadius;
   final buttonRadius = design.buttonRadius;
   final buttonShape = buttonRadius == null
       ? null
@@ -170,6 +175,13 @@ ThemeData _buildTheme(AppDesign design) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(shape: buttonShape),
     ),
+    chipTheme: chipRadius == null
+        ? null
+        : ChipThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(chipRadius),
+            ),
+          ),
     dividerTheme: DividerThemeData(
       color: design.separator,
       thickness: 0.5,
@@ -182,6 +194,14 @@ ThemeData _buildTheme(AppDesign design) {
       iconColor: design.cardInk,
     ),
     drawerTheme: DrawerThemeData(
+      // 形を選んだときは、メニューの右の角も合わせる。
+      shape: chipRadius == null
+          ? null
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(
+                right: Radius.circular(design.dialogRadius),
+              ),
+            ),
       backgroundColor: design.hasContrastingCard
           ? design.card
           : design.background,
