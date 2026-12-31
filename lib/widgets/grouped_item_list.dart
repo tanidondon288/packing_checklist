@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/categorized_item.dart';
 import '../models/item_category.dart';
+import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
 import 'swipe_action_row.dart';
 
@@ -42,10 +43,13 @@ class CategoryLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final design = AppDesign.of(context);
+    final frame = design.frame;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.background,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(design.labelRadius),
+        border: frame == null ? null : Border.all(color: frame, width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -92,7 +96,10 @@ class CategoryHeader extends StatelessWidget {
           if (trailing != null)
             Text(
               trailing!,
-              style: const TextStyle(color: AppColors.secondary, fontSize: 12),
+              style: TextStyle(
+                color: AppDesign.of(context).secondary,
+                fontSize: 12,
+              ),
             ),
         ],
       ),
@@ -100,8 +107,9 @@ class CategoryHeader extends StatelessWidget {
   }
 }
 
-/// 白い角丸カードの一部として、1行を表示する。
+/// カードの一部として、1行を表示する。並べ方はデザインの [RowStyle] で変わる。
 ///
+/// 以下は [RowStyle.grouped] の場合。
 /// 縦に並んだ行のうち、[isFirst] の行は上の角を、[isLast] の行は下の角を丸める。
 /// 最後の行以外は、下に区切り線を引く。続けて並べると1枚のカードに見える。
 class CardSegment extends StatelessWidget {
@@ -120,31 +128,109 @@ class CardSegment extends StatelessWidget {
   /// 区切り線の左の余白。チェックボックスの下には線を引かない。
   final double dividerIndent;
 
-  static const double radius = 12;
+  @override
+  Widget build(BuildContext context) {
+    final design = AppDesign.of(context);
+    final isGrouped = design.rowStyle == RowStyle.grouped;
+    final roundTop = isFirst || !isGrouped;
+    final roundBottom = isLast || !isGrouped;
+    final hasDivider = switch (design.rowStyle) {
+      RowStyle.grouped => !isLast,
+      RowStyle.separate => false,
+      RowStyle.ruled => true,
+    };
+    BorderRadius corners(double radius) => BorderRadius.vertical(
+      top: roundTop ? Radius.circular(radius) : Radius.zero,
+      bottom: roundBottom ? Radius.circular(radius) : Radius.zero,
+    );
+
+    // Material で包むと、行をタップしたときの波紋がカードの中に表示される。
+    Widget row = Material(
+      color: design.card,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: corners(
+        design.frame == null
+            ? design.cardRadius
+            : design.cardRadius - AppDesign.frameWidth,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          child,
+          if (hasDivider)
+            design.dashedSeparator
+                ? const _DashedDivider()
+                : Divider(
+                    indent: design.rowStyle == RowStyle.ruled
+                        ? 0
+                        : dividerIndent,
+                    thickness: design.rowStyle == RowStyle.ruled ? 1 : null,
+                    height: design.rowStyle == RowStyle.ruled ? 1 : null,
+                  ),
+        ],
+      ),
+    );
+
+    final frame = design.frame;
+    if (frame != null) {
+      // 線の色の上に、線の太さだけ小さいカードを重ねて、囲み線に見せる。
+      row = DecoratedBox(
+        decoration: BoxDecoration(
+          color: frame,
+          borderRadius: corners(design.cardRadius),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppDesign.frameWidth,
+            roundTop ? AppDesign.frameWidth : 0,
+            AppDesign.frameWidth,
+            roundBottom ? AppDesign.frameWidth : 0,
+          ),
+          child: row,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        design.rowStyle == RowStyle.separate ? 6 : 0,
+      ),
+      child: row,
+    );
+  }
+}
+
+/// 点線の区切り線。
+class _DashedDivider extends StatelessWidget {
+  const _DashedDivider();
 
   @override
   Widget build(BuildContext context) {
-    const corner = Radius.circular(radius);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      // Material で包むと、行をタップしたときの波紋がカードの中に表示される。
-      child: Material(
-        color: AppColors.card,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.vertical(
-          top: isFirst ? corner : Radius.zero,
-          bottom: isLast ? corner : Radius.zero,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            child,
-            if (!isLast) Divider(indent: dividerIndent),
-          ],
-        ),
-      ),
+    return CustomPaint(
+      size: const Size(double.infinity, 1.5),
+      painter: _DashPainter(AppDesign.of(context).separator),
     );
   }
+}
+
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var x = 0.0; x < size.width; x += 8) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 5, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// 並び替えで持ち上げた行の見た目。影を付けて、浮いているように見せる。
@@ -159,7 +245,7 @@ Widget liftedRowDecorator(
       color: Colors.transparent,
       elevation: 6 * Curves.easeOut.transform(animation.value),
       shadowColor: Colors.black38,
-      borderRadius: BorderRadius.circular(CardSegment.radius),
+      borderRadius: BorderRadius.circular(AppDesign.of(context).cardRadius),
       child: child,
     ),
     child: child,
@@ -349,6 +435,7 @@ class GroupedItemList<T extends CategorizedItem> extends StatelessWidget {
             name: category.name,
             colors: categoryColorsOf(
               category,
+              design: AppDesign.of(context),
               categories: categories,
               defaultCategoryId: defaultCategoryId,
             ),

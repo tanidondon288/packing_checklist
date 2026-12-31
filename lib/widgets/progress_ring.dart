@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_design.dart';
 
 /// 完了した割合を、円グラフと「42%」のようなパーセントで表示する。
 ///
@@ -26,12 +26,17 @@ class ProgressRing extends StatelessWidget {
     final percent = (ratio * 100).floor();
     final isComplete = total > 0 && done == total;
     // 割合が増えるにつれて、青→青緑→緑と少しずつ色が変わる。
-    final color = isComplete ? AppColors.complete : progressColor(ratio);
+    final design = AppDesign.of(context);
+    final color = isComplete ? design.complete : design.progressColor(ratio);
 
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
-        painter: _RingPainter(ratio: ratio, color: color),
+        painter: _RingPainter(
+          ratio: ratio,
+          color: color,
+          trackColor: design.separator,
+        ),
         child: Center(
           child: isComplete
               ? Icon(Icons.check_rounded, color: color, size: size * 0.45)
@@ -51,10 +56,17 @@ class ProgressRing extends StatelessWidget {
 
 /// 円の下地と、完了した割合の弧を描く。
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.ratio, required this.color});
+  _RingPainter({
+    required this.ratio,
+    required this.color,
+    required this.trackColor,
+  });
 
   final double ratio;
   final Color color;
+
+  /// 円の下地の色。
+  final Color trackColor;
 
   static const double _strokeWidth = 5;
 
@@ -66,13 +78,7 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = _strokeWidth
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawArc(
-      rect,
-      0,
-      math.pi * 2,
-      false,
-      paint..color = AppColors.separator,
-    );
+    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = trackColor);
     if (ratio > 0) {
       // 12時の位置から時計回りに描く。
       canvas.drawArc(
@@ -87,5 +93,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
-      oldDelegate.ratio != ratio || oldDelegate.color != color;
+      oldDelegate.ratio != ratio ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
 }

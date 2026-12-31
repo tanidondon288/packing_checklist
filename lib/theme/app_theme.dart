@@ -1,53 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/app_design_id.dart';
 import '../models/item_category.dart';
-
-/// アプリ全体で使う色。iPhone の純正アプリのような、白黒を基調にした配色。
-abstract final class AppColors {
-  /// 画面の背景（薄いグレー）。白いカードを引き立てる。
-  static const background = Color(0xFFF2F2F7);
-
-  /// カードの背景。
-  static const card = Colors.white;
-
-  /// 文字とチェックの色（ほぼ黒）。
-  static const ink = Color(0xFF111111);
-
-  /// 補足の文字や、チェック済みの持ち物の色。
-  static const secondary = Color(0xFF8E8E93);
-
-  /// 行の区切り線や、進み具合の円の下地。
-  static const separator = Color(0xFFE5E5EA);
-
-  /// 未チェックの丸の枠線。
-  static const outline = Color(0xFFC7C7CC);
-
-  /// すべてチェックしたときの色（緑）。
-  static const complete = Color(0xFF1E9E4A);
-}
-
-/// 進み具合の円グラフの色の移り変わり。完了した割合（0〜1）と、その時点の色。
-///
-/// 始めは落ち着いた青で、進むにつれて青緑、緑へと変わり、ゴールに近づく感じを出す。
-const List<(double, Color)> _progressColorStops = [
-  (0.0, Color(0xFF4A78D9)), // 青
-  (0.5, Color(0xFF1D9E8C)), // 青緑
-  (1.0, Color(0xFF4CAF2E)), // 黄緑
-];
-
-/// 完了した割合 [ratio]（0〜1）に応じた、円グラフの色を返す。
-Color progressColor(double ratio) {
-  final value = ratio.clamp(0.0, 1.0);
-  for (var i = 1; i < _progressColorStops.length; i++) {
-    final (endAt, endColor) = _progressColorStops[i];
-    if (value <= endAt) {
-      final (startAt, startColor) = _progressColorStops[i - 1];
-      final t = (value - startAt) / (endAt - startAt);
-      return Color.lerp(startColor, endColor, t)!;
-    }
-  }
-  return _progressColorStops.last.$2;
-}
+import 'app_design.dart';
 
 /// カテゴリのラベルの色。背景 [background] と文字 [foreground] の組み合わせ。
 typedef CategoryColors = ({Color background, Color foreground});
@@ -85,6 +40,47 @@ const Map<String, CategoryColors> categoryPalette = {
   'deepPink': (background: Color(0xFFF79CC4), foreground: Color(0xFF6E0F41)),
 };
 
+/// 暗いデザインで使う、カテゴリの色。ここにない濃いめの色は、明るいデザインと同じ色を使う。
+const Map<String, CategoryColors> _darkCategoryPalette = {
+  'red': (background: Color(0xFF54242A), foreground: Color(0xFFFFB3B3)),
+  'coral': (background: Color(0xFF4A2A20), foreground: Color(0xFFFFB59C)),
+  'amber': (background: Color(0xFF4A3413), foreground: Color(0xFFFFCB80)),
+  'yellow': (background: Color(0xFF454010), foreground: Color(0xFFF5E663)),
+  'brown': (background: Color(0xFF3D2E25), foreground: Color(0xFFD9B79C)),
+  'green': (background: Color(0xFF2B4019), foreground: Color(0xFFB5DE8A)),
+  'teal': (background: Color(0xFF14443A), foreground: Color(0xFF86E0C6)),
+  'cyan': (background: Color(0xFF0F4552), foreground: Color(0xFF86E3F7)),
+  'blue': (background: Color(0xFF1D3A56), foreground: Color(0xFF9CD0FF)),
+  'navy': (background: Color(0xFF232E5C), foreground: Color(0xFFA9B8F5)),
+  'purple': (background: Color(0xFF37306B), foreground: Color(0xFFC5BEFF)),
+  'violet': (background: Color(0xFF4D2257), foreground: Color(0xFFF0A8FC)),
+  'pink': (background: Color(0xFF52253A), foreground: Color(0xFFFFAFCB)),
+  'gray': (background: Color(0xFF39414D), foreground: Color(0xFFC9D0DB)),
+  'black': (background: Color(0xFF0A0C10), foreground: Color(0xFFA9B1BD)),
+};
+
+final Map<String, CategoryColors> _paletteForDark = {
+  ...categoryPalette,
+  ..._darkCategoryPalette,
+};
+
+/// 背景がクリーム色のデザインで使う、カテゴリの色。淡い色が背景に溶け込まないよう、少し濃くする。
+final Map<String, CategoryColors> _paletteForCream = {
+  for (final MapEntry(:key, value: colors) in categoryPalette.entries)
+    key: _darkCategoryPalette.containsKey(key)
+        ? (
+            background: Color.lerp(colors.background, colors.foreground, 0.12)!,
+            foreground: colors.foreground,
+          )
+        : colors,
+};
+
+/// [design] で使うカテゴリの色。キーと並び順は [categoryPalette] と同じ。
+Map<String, CategoryColors> categoryPaletteOf(AppDesign design) {
+  if (design.isDark) return _paletteForDark;
+  return design.strongLabels ? _paletteForCream : categoryPalette;
+}
+
 /// 色を選んでいないカテゴリに、並び順で割り当てる色。
 const List<String> _autoColorKeys = [
   'coral',
@@ -116,13 +112,14 @@ String categoryColorKeyOf(
   return _autoColorKeys[index % _autoColorKeys.length];
 }
 
-/// [category] のラベルの色を返す。決め方は [categoryColorKeyOf] を参照。
+/// [design] での [category] のラベルの色を返す。決め方は [categoryColorKeyOf] を参照。
 CategoryColors categoryColorsOf(
   ItemCategory category, {
+  required AppDesign design,
   required List<ItemCategory> categories,
   required String defaultCategoryId,
 }) {
-  return categoryPalette[categoryColorKeyOf(
+  return categoryPaletteOf(design)[categoryColorKeyOf(
     category,
     categories: categories,
     defaultCategoryId: defaultCategoryId,
@@ -154,72 +151,111 @@ String suggestedColorKey({
   );
 }
 
-/// アプリ全体の見た目の設定。
-ThemeData buildAppTheme() {
+final Map<AppDesignId, ThemeData> _themes = {};
+
+/// [id] のデザインの、アプリ全体の見た目の設定。一度作ったものは使い回す。
+ThemeData appThemeOf(AppDesignId id) =>
+    _themes.putIfAbsent(id, () => _buildTheme(AppDesign.byId(id)));
+
+ThemeData _buildTheme(AppDesign design) {
   final colorScheme =
       ColorScheme.fromSeed(
-        seedColor: AppColors.ink,
-        brightness: Brightness.light,
+        seedColor: design.primary,
+        brightness: design.isDark ? Brightness.dark : Brightness.light,
       ).copyWith(
-        primary: AppColors.ink,
-        onPrimary: Colors.white,
-        surface: AppColors.background,
-        onSurface: AppColors.ink,
-        outline: AppColors.secondary,
-        outlineVariant: AppColors.separator,
+        primary: design.primary,
+        onPrimary: design.onPrimary,
+        surface: design.background,
+        onSurface: design.ink,
+        outline: design.secondary,
+        outlineVariant: design.separator,
       );
 
   final base = ThemeData(colorScheme: colorScheme, useMaterial3: true);
+  final marginLine = design.marginLine;
+  final frame = design.frame;
+  final frameSide = frame == null
+      ? BorderSide.none
+      : BorderSide(color: frame, width: AppDesign.frameWidth);
+  final buttonRadius = design.buttonRadius;
+  final buttonShape = buttonRadius == null
+      ? null
+      : RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+        );
 
   return base.copyWith(
-    scaffoldBackgroundColor: AppColors.background,
+    extensions: [design],
+    scaffoldBackgroundColor: design.background,
     // 上のバーは背景と同じ色にして、境目を見せない。スクロールしても色を変えない。
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.background,
-      foregroundColor: AppColors.ink,
+    appBarTheme: AppBarTheme(
+      backgroundColor: design.background,
+      foregroundColor: design.ink,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: false,
+      shape: marginLine == null ? null : MarginLineBorder(marginLine),
     ),
-    // チェックボックスは丸。チェックすると黒く塗りつぶす。
     checkboxTheme: CheckboxThemeData(
-      shape: const CircleBorder(),
-      side: const BorderSide(color: AppColors.outline, width: 1.5),
+      shape: design.checkboxShape,
+      side: WidgetStateBorderSide.resolveWith((states) {
+        if (!states.contains(WidgetState.selected)) {
+          return BorderSide(color: design.outline, width: 1.5);
+        }
+        final color = design.checkedOutline;
+        // null を返すと、チェックしたときは枠線なし（標準の見た目）になる。
+        return color == null ? null : BorderSide(color: color, width: 1.5);
+      }),
       fillColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? AppColors.ink
+            ? design.checkFill
             : Colors.transparent,
       ),
-      checkColor: const WidgetStatePropertyAll(Colors.white),
+      checkColor: WidgetStatePropertyAll(design.checkMark),
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: AppColors.ink,
-      foregroundColor: Colors.white,
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: design.fab,
+      foregroundColor: design.onFab,
       elevation: 2,
-      shape: CircleBorder(),
+      shape: design.fabShape,
     ),
-    dividerTheme: const DividerThemeData(
-      color: AppColors.separator,
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(shape: buttonShape),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(shape: buttonShape),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(shape: buttonShape),
+    ),
+    dividerTheme: DividerThemeData(
+      color: design.separator,
       thickness: 0.5,
       space: 0.5,
     ),
     // 行の高さを少し詰めて、1画面に多く表示する。
-    listTileTheme: const ListTileThemeData(
-      visualDensity: VisualDensity(vertical: -2),
-      textColor: AppColors.ink,
-      iconColor: AppColors.ink,
+    listTileTheme: ListTileThemeData(
+      visualDensity: const VisualDensity(vertical: -2),
+      textColor: design.ink,
+      iconColor: design.ink,
     ),
-    drawerTheme: const DrawerThemeData(backgroundColor: AppColors.background),
+    drawerTheme: DrawerThemeData(backgroundColor: design.background),
     dialogTheme: DialogThemeData(
-      backgroundColor: AppColors.card,
+      backgroundColor: design.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(design.dialogRadius),
+        side: frameSide,
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: AppColors.card,
+      color: design.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(design.menuRadius),
+        side: frameSide,
+      ),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
   );

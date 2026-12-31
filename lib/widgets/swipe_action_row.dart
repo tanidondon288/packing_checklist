@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/app_design.dart';
 
 /// スワイプで出てくるボタン1つ分の設定。
 class SwipeAction {
@@ -14,7 +14,7 @@ class SwipeAction {
   final String label;
   final IconData icon;
 
-  /// ボタンの背景色。文字とアイコンは白にする。
+  /// ボタンの背景色。文字とアイコンは、背景が暗ければ白、明るければ黒にする。
   final Color color;
   final VoidCallback onPressed;
 }
@@ -124,6 +124,9 @@ class _SwipeActionRowState extends State<SwipeActionRow>
   }
 
   Widget _buildButton(SwipeAction action) {
+    final isDarkColor =
+        ThemeData.estimateBrightnessForColor(action.color) == Brightness.dark;
+    final foreground = isDarkColor ? Colors.white : Colors.black;
     return SizedBox(
       width: SwipeActionRow.actionWidth,
       child: Material(
@@ -136,11 +139,11 @@ class _SwipeActionRowState extends State<SwipeActionRow>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(action.icon, color: Colors.white, size: 20),
+              Icon(action.icon, color: foreground, size: 20),
               const SizedBox(height: 2),
               Text(
                 action.label,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: foreground, fontSize: 12),
               ),
             ],
           ),
@@ -153,8 +156,11 @@ class _SwipeActionRowState extends State<SwipeActionRow>
   Widget build(BuildContext context) {
     if (!widget.enabled || widget.actions.isEmpty) return widget.child;
 
-    // 行の中身。後ろのボタンが透けないよう、カードと同じ白で塗る。
-    final content = ColoredBox(color: AppColors.card, child: widget.child);
+    // 行の中身。後ろのボタンが透けないよう、カードと同じ色で塗る。
+    final content = ColoredBox(
+      color: AppDesign.of(context).card,
+      child: widget.child,
+    );
 
     return Stack(
       children: [
@@ -163,11 +169,17 @@ class _SwipeActionRowState extends State<SwipeActionRow>
           top: 0,
           bottom: 0,
           right: 0,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final action in widget.actions) _buildButton(action),
-            ],
+          child: AnimatedBuilder(
+            animation: _controller,
+            // 閉じている間は表示しない（行の境目から、ボタンの色がにじんで見えるため）。
+            builder: (context, buttons) =>
+                Visibility(visible: _isOpen, child: buttons!),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final action in widget.actions) _buildButton(action),
+              ],
+            ),
           ),
         ),
         AnimatedBuilder(

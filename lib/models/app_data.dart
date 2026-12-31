@@ -1,4 +1,5 @@
 import '../data/domestic_template.dart';
+import 'app_design_id.dart';
 import 'checklist.dart';
 import 'item_category.dart';
 import 'packing_template.dart';
@@ -15,6 +16,7 @@ class AppData {
     required this.currentChecklistId,
     required this.defaultCategoryId,
     this.showUncheckedOnly = false,
+    this.designId = AppDesignId.simple,
     this.sampleTemplatesVersion = 0,
   }) {
     _normalize();
@@ -62,6 +64,7 @@ class AppData {
       // この項目がない古い保存データでは、_normalize が「未分類」を作る。
       defaultCategoryId: json['defaultCategoryId'] as String? ?? '',
       showUncheckedOnly: json['showUncheckedOnly'] as bool? ?? false,
+      designId: AppDesignId.fromName(json['design'] as String?),
       // この項目がない古い保存データでは 0 になり、テンプレートが追加される。
       sampleTemplatesVersion: json['sampleTemplatesVersion'] as int? ?? 0,
     );
@@ -80,6 +83,9 @@ class AppData {
   /// true のとき、チェックリストでは未チェックの持ち物だけを表示する。
   bool showUncheckedOnly;
 
+  /// アプリ全体のデザイン。
+  AppDesignId designId;
+
   /// 追加済みのテンプレートの版。[currentSampleTemplatesVersion] を参照。
   int sampleTemplatesVersion;
 
@@ -94,6 +100,7 @@ class AppData {
     'currentChecklistId': currentChecklistId,
     'defaultCategoryId': defaultCategoryId,
     'showUncheckedOnly': showUncheckedOnly,
+    'design': designId.name,
     'sampleTemplatesVersion': sampleTemplatesVersion,
   };
 

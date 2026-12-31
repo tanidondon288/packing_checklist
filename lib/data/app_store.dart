@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_data.dart';
+import '../models/app_design_id.dart';
 import '../models/categorized_item.dart';
 import '../models/checklist.dart';
 import '../models/item_category.dart';
@@ -42,6 +43,9 @@ class AppStore extends ChangeNotifier {
   /// true のとき、チェックリストでは未チェックの持ち物だけを表示する。
   bool get showUncheckedOnly => _data.showUncheckedOnly;
 
+  /// アプリ全体のデザイン。
+  AppDesignId get designId => _data.designId;
+
   /// 保存済みのデータを読み込む。なければ初期データを使う。
   Future<void> load() async {
     try {
@@ -80,6 +84,11 @@ class AppStore extends ChangeNotifier {
 
   void setShowUncheckedOnly(bool value) {
     _data.showUncheckedOnly = value;
+    _changed();
+  }
+
+  void setDesign(AppDesignId id) {
+    _data.designId = id;
     _changed();
   }
 
