@@ -14,8 +14,10 @@ enum CategoryColorGroup {
   mono('モノトーン'),
   brown('茶系'),
   redPink('赤・ピンク系'),
-  orangeYellow('オレンジ・黄系'),
+  orange('オレンジ系'),
+  yellow('黄・黄緑系'),
   green('緑系'),
+  teal('青緑系'),
   blue('青系'),
   purple('紫系');
 
@@ -25,7 +27,7 @@ enum CategoryColorGroup {
   final String label;
 }
 
-/// カテゴリに選べる58色。キー（'red' など）をカテゴリに保存し、[label] を読み上げに使う。
+/// カテゴリに選べる54色（9系統×6色）。キー（'red' など）をカテゴリに保存し、[label] を読み上げに使う。
 ///
 /// 選択画面に表示する順に、系統ごとにまとめて並べている。
 /// 小さいラベルでも見分けられるよう、互いに似すぎない色を選んである。
@@ -41,11 +43,6 @@ categoryColorTable = {
     label: 'ライトグレー',
     color: Color(0xFFCDD2D8),
   ),
-  'mediumGray': (
-    group: CategoryColorGroup.mono,
-    label: '明るいグレー',
-    color: Color(0xFFB2B6BA),
-  ),
   'gray': (
     group: CategoryColorGroup.mono,
     label: 'グレー',
@@ -60,11 +57,6 @@ categoryColorTable = {
     group: CategoryColorGroup.mono,
     label: 'チャコール',
     color: Color(0xFF4B5764),
-  ),
-  'softBlack': (
-    group: CategoryColorGroup.mono,
-    label: '墨色',
-    color: Color(0xFF2D3136),
   ),
   'black': (
     group: CategoryColorGroup.mono,
@@ -86,20 +78,10 @@ categoryColorTable = {
     label: 'ベージュ',
     color: Color(0xFFDDB377),
   ),
-  'camel': (
-    group: CategoryColorGroup.brown,
-    label: 'キャメル',
-    color: Color(0xFFC68355),
-  ),
   'mocha': (
     group: CategoryColorGroup.brown,
     label: 'モカ',
     color: Color(0xFF8A6550),
-  ),
-  'redBrown': (
-    group: CategoryColorGroup.brown,
-    label: '赤茶',
-    color: Color(0xFFA34A2A),
   ),
   'brown': (
     group: CategoryColorGroup.brown,
@@ -131,16 +113,6 @@ categoryColorTable = {
     label: '濃いピンク',
     color: Color(0xFFD41F82),
   ),
-  'dustyPink': (
-    group: CategoryColorGroup.redPink,
-    label: 'くすみピンク',
-    color: Color(0xFFC67A8C),
-  ),
-  'coral': (
-    group: CategoryColorGroup.redPink,
-    label: 'サーモン',
-    color: Color(0xFFFF9488),
-  ),
   'red': (
     group: CategoryColorGroup.redPink,
     label: '赤',
@@ -151,70 +123,90 @@ categoryColorTable = {
     label: 'えんじ',
     color: Color(0xFF86123A),
   ),
-  'paleYellow': (
-    group: CategoryColorGroup.orangeYellow,
-    label: '薄い黄',
-    color: Color(0xFFFFF29A),
-  ),
-  'yellow': (
-    group: CategoryColorGroup.orangeYellow,
-    label: '黄',
-    color: Color(0xFFFFDD33),
-  ),
-  'gold': (
-    group: CategoryColorGroup.orangeYellow,
-    label: '山吹色',
-    color: Color(0xFFE5AC00),
-  ),
-  'amber': (
-    group: CategoryColorGroup.orangeYellow,
-    label: 'からし',
-    color: Color(0xFFB5880F),
-  ),
   'peach': (
-    group: CategoryColorGroup.orangeYellow,
+    group: CategoryColorGroup.orange,
     label: '桃色',
     color: Color(0xFFFFD0B0),
   ),
   'lightOrange': (
-    group: CategoryColorGroup.orangeYellow,
+    group: CategoryColorGroup.orange,
     label: '明るいオレンジ',
     color: Color(0xFFFFA64D),
   ),
   'orange': (
-    group: CategoryColorGroup.orangeYellow,
+    group: CategoryColorGroup.orange,
     label: 'オレンジ',
     color: Color(0xFFF27A00),
   ),
+  'coral': (
+    group: CategoryColorGroup.orange,
+    label: 'サーモン',
+    color: Color(0xFFFF9488),
+  ),
   'vermilion': (
-    group: CategoryColorGroup.orangeYellow,
+    group: CategoryColorGroup.orange,
     label: '朱色',
     color: Color(0xFFEB5424),
+  ),
+  'redBrown': (
+    group: CategoryColorGroup.orange,
+    label: 'れんが色',
+    color: Color(0xFFA34A2A),
+  ),
+  'paleYellow': (
+    group: CategoryColorGroup.yellow,
+    label: '薄い黄',
+    color: Color(0xFFFFF29A),
+  ),
+  'yellow': (
+    group: CategoryColorGroup.yellow,
+    label: '黄',
+    color: Color(0xFFFFDD33),
+  ),
+  'gold': (
+    group: CategoryColorGroup.yellow,
+    label: '山吹色',
+    color: Color(0xFFE5AC00),
+  ),
+  'amber': (
+    group: CategoryColorGroup.yellow,
+    label: 'からし',
+    color: Color(0xFFB5880F),
+  ),
+  'lime': (
+    group: CategoryColorGroup.yellow,
+    label: '黄緑',
+    color: Color(0xFFA6D44A),
+  ),
+  'olive': (
+    group: CategoryColorGroup.yellow,
+    label: 'オリーブ',
+    color: Color(0xFF76703A),
   ),
   'paleGreen': (
     group: CategoryColorGroup.green,
     label: '薄緑',
     color: Color(0xFFC3F2A8),
   ),
-  'lime': (
+  'sage': (
     group: CategoryColorGroup.green,
-    label: '黄緑',
-    color: Color(0xFFA6D44A),
+    label: 'くすみ緑',
+    color: Color(0xFF8FB08A),
   ),
   'brightGreen': (
     group: CategoryColorGroup.green,
     label: '明るい緑',
     color: Color(0xFF1FC74A),
   ),
+  'emerald': (
+    group: CategoryColorGroup.green,
+    label: 'エメラルド',
+    color: Color(0xFF2DB07C),
+  ),
   'green': (
     group: CategoryColorGroup.green,
     label: '緑',
     color: Color(0xFF3A8526),
-  ),
-  'olive': (
-    group: CategoryColorGroup.green,
-    label: 'オリーブ',
-    color: Color(0xFF76703A),
   ),
   'darkGreen': (
     group: CategoryColorGroup.green,
@@ -222,22 +214,32 @@ categoryColorTable = {
     color: Color(0xFF12482C),
   ),
   'mint': (
-    group: CategoryColorGroup.green,
+    group: CategoryColorGroup.teal,
     label: 'ミント',
     color: Color(0xFF8FE0C4),
   ),
-  'emerald': (
-    group: CategoryColorGroup.green,
-    label: 'エメラルド',
-    color: Color(0xFF2DB07C),
+  'aqua': (
+    group: CategoryColorGroup.teal,
+    label: '明るい青緑',
+    color: Color(0xFF52D3CB),
+  ),
+  'turquoise': (
+    group: CategoryColorGroup.teal,
+    label: 'ターコイズ',
+    color: Color(0xFF14A8A6),
+  ),
+  'dustyTeal': (
+    group: CategoryColorGroup.teal,
+    label: 'くすみ青緑',
+    color: Color(0xFF5E9397),
   ),
   'teal': (
-    group: CategoryColorGroup.green,
+    group: CategoryColorGroup.teal,
     label: '青緑',
     color: Color(0xFF008489),
   ),
   'darkTeal': (
-    group: CategoryColorGroup.green,
+    group: CategoryColorGroup.teal,
     label: '濃い青緑',
     color: Color(0xFF06404F),
   ),
@@ -250,11 +252,6 @@ categoryColorTable = {
     group: CategoryColorGroup.blue,
     label: '水色',
     color: Color(0xFF55C8F5),
-  ),
-  'skyBlue': (
-    group: CategoryColorGroup.blue,
-    label: '空色',
-    color: Color(0xFF9AB2F2),
   ),
   'slateBlue': (
     group: CategoryColorGroup.blue,
@@ -270,11 +267,6 @@ categoryColorTable = {
     group: CategoryColorGroup.blue,
     label: 'あざやかな青',
     color: Color(0xFF2B2BE3),
-  ),
-  'denim': (
-    group: CategoryColorGroup.blue,
-    label: 'デニム',
-    color: Color(0xFF2F5F91),
   ),
   'navy': (
     group: CategoryColorGroup.blue,
@@ -311,19 +303,9 @@ categoryColorTable = {
     label: '濃い紫',
     color: Color(0xFF5A1E5E),
   ),
-  'dullPurple': (
-    group: CategoryColorGroup.purple,
-    label: 'くすみ紫',
-    color: Color(0xFF94507F),
-  ),
-  'fuchsia': (
-    group: CategoryColorGroup.purple,
-    label: '赤紫',
-    color: Color(0xFFF545EE),
-  ),
 };
 
-/// 以前の25色にあり、今はないキーと、代わりに使う近い色。
+/// 以前は選べて、今はないキーと、代わりに使う近い色。
 const Map<String, String> _retiredKeys = {
   'deepRed': 'coral',
   'deepOrange': 'orange',
@@ -335,6 +317,14 @@ const Map<String, String> _retiredKeys = {
   'deepIndigo': 'lavender',
   'deepPurple': 'violet',
   'deepPink': 'hotPink',
+  'mediumGray': 'gray',
+  'softBlack': 'black',
+  'camel': 'beige',
+  'dustyPink': 'pink',
+  'fuchsia': 'hotPink',
+  'dullPurple': 'plum',
+  'skyBlue': 'slateBlue',
+  'denim': 'slateBlue',
 };
 
 /// 保存されているキー [saved] を、今の色のキーに直す。知らないキーなら null を返す。
