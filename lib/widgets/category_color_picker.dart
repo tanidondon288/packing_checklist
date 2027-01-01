@@ -49,7 +49,7 @@ class CategoryColorPicker extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
       decoration: BoxDecoration(
         // どのデザインでも囲みが分かるよう、カードの色に文字の色を薄く重ねる。
         color: Color.alphaBlend(
@@ -61,7 +61,7 @@ class CategoryColorPicker extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 76,
+            width: 62,
             child: Text(
               group.label,
               style: TextStyle(color: design.cardInk, fontSize: 12),
@@ -73,7 +73,7 @@ class CategoryColorPicker extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Row(
-                spacing: 5,
+                spacing: 4,
                 children: [
                   for (final MapEntry(:key, :value)
                       in categoryColorTable.entries)
@@ -88,7 +88,7 @@ class CategoryColorPicker extends StatelessWidget {
                           child: CategoryColorDot(
                             colors: palette[key]!,
                             hasOutline: hasOutline,
-                            size: 28,
+                            size: 27,
                             selected: key == selectedKey,
                           ),
                         ),
@@ -104,7 +104,13 @@ class CategoryColorPicker extends StatelessWidget {
 }
 
 /// 色を選ぶダイアログの、画面の端からの余白。標準より狭くして、色を多く並べる。
-const EdgeInsets _dialogInset = EdgeInsets.all(24);
+const EdgeInsets _dialogInset = EdgeInsets.symmetric(
+  horizontal: 12,
+  vertical: 24,
+);
+
+/// 色を選ぶダイアログの、中身の余白。同じ理由で、左右を標準より狭くする。
+const EdgeInsets _dialogPadding = EdgeInsets.fromLTRB(16, 12, 16, 12);
 
 /// カテゴリの色を表す丸。[selected] のときは中にチェックを表示する。
 ///
@@ -160,6 +166,7 @@ Future<CategoryColorChoice?> showCategoryColorDialog(
         // 画面を横向きにしたときなど、高さが足りなければスクロールできるようにする。
         scrollable: true,
         insetPadding: _dialogInset,
+        contentPadding: _dialogPadding,
         content: CategoryColorPicker(
           selectedKey: choice.colorKey,
           hasOutline: choice.hasOutline,
@@ -239,6 +246,7 @@ class _CategoryDialogState extends State<CategoryDialog> {
       title: const Text('カテゴリを追加'),
       scrollable: true,
       insetPadding: _dialogInset,
+      contentPadding: _dialogPadding,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

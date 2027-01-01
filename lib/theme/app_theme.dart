@@ -10,8 +10,8 @@ import 'category_colors.dart';
 const List<String> _autoColorKeys = [
   'coral',
   'blue',
-  'teal',
-  'purple',
+  'cyan',
+  'vividPurple',
   'amber',
   'pink',
   'green',
