@@ -698,7 +698,7 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('新しいチェックリスト'));
+      await tester.tap(find.text('新しいリスト'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '出張');
       await tester.tap(find.text('作成'));
@@ -953,7 +953,7 @@ void main() {
       await startApp(tester);
       await addItem(tester, '財布');
 
-      await openFromDrawer(tester, '新しいチェックリスト');
+      await openFromDrawer(tester, '新しいリスト');
       await enterName(tester, '北海道旅行', '作成');
 
       expect(checklistTitle('北海道旅行'), findsOneWidget);
@@ -1052,7 +1052,7 @@ void main() {
 
     testWidgets('チェックリストの名前を変えられ、削除すると別のリストになる', (tester) async {
       await startApp(tester);
-      await openFromDrawer(tester, '新しいチェックリスト');
+      await openFromDrawer(tester, '新しいリスト');
       await enterName(tester, '出張', '作成');
 
       await openDrawer(tester);

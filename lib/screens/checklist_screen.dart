@@ -11,6 +11,7 @@ import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/item_dialog.dart';
 import '../widgets/name_dialog.dart';
+import '../widgets/new_list_dialog.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
 import '../widgets/swipe_action_row.dart';
@@ -19,6 +20,7 @@ import 'design_screen.dart';
 import 'review_edit_screen.dart';
 import 'reviews_screen.dart';
 import 'templates_screen.dart';
+import 'todo_list_view.dart';
 
 /// 持ち物の一覧画面。表示中のチェックリストの持ち物をカテゴリごとに表示する。
 class ChecklistScreen extends StatefulWidget {
@@ -345,15 +347,14 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   Future<void> _addChecklist() async {
     _closeDrawer();
-    final name = await showDialog<String>(
+    final result = await showDialog<NewListResult>(
       context: context,
-      builder: (context) =>
-          const NameDialog(title: '新しいチェックリスト', confirmLabel: '作成'),
+      builder: (context) => const NewListDialog(),
     );
-    if (name == null) return;
+    if (result == null) return;
 
     _checkedWhileFiltered.clear();
-    _store.addChecklist(name);
+    _store.addChecklist(result.name, kind: result.kind);
   }
 
   /// テンプレートを選び、その持ち物が入った新しいチェックリストを作る。
@@ -401,7 +402,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       title: 'チェックリストの削除',
       message:
           '「${checklist.name}」を削除します。'
-          '中の持ち物 ${checklist.items.length} 個も削除され、元に戻せません。',
+          '中の${checklist.kind == ChecklistKind.todo ? 'TODO ${checklist.todos.length} 件' : '持ち物 ${checklist.items.length} 個'}'
+          'も削除され、元に戻せません。',
       confirmLabel: '削除する',
     );
     if (!confirmed) return;
@@ -433,7 +435,19 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             for (final checklist in _store.checklists)
               ListTile(
                 key: ValueKey('checklist-${checklist.id}'),
-                title: Text(checklist.name),
+                title: checklist.kind == ChecklistKind.todo
+                    ? Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule,
+                            size: 18,
+                            semanticLabel: 'TODO',
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(checklist.name)),
+                        ],
+                      )
+                    : Text(checklist.name),
                 selected: checklist == current,
                 onTap: () => _selectChecklist(checklist),
                 trailing: PopupMenuButton<_MenuAction>(
@@ -461,7 +475,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               ),
             ListTile(
               leading: const Icon(Icons.add),
-              title: const Text('新しいチェックリスト'),
+              title: const Text('新しいリスト'),
               onTap: _addChecklist,
             ),
             ListTile(
@@ -515,6 +529,13 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       listenable: _store,
       builder: (context, _) {
         final isLoading = _store.isLoading;
+        if (!isLoading && _store.currentChecklist.kind == ChecklistKind.todo) {
+          return TodoListView(
+            store: _store,
+            checklist: _store.currentChecklist,
+            drawer: _buildDrawer(),
+          );
+        }
         final items = isLoading
             ? const <PackingItem>[]
             : _store.currentChecklist.items;

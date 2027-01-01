@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+
+import '../models/checklist.dart';
+import '../theme/app_design.dart';
+
+/// [NewListDialog] で決めた内容。
+typedef NewListResult = ({String name, ChecklistKind kind});
+
+/// 新しいリストの種類（持ち物か TODO）と名前を決めるダイアログ。
+///
+/// キャンセルしたときは null を返す。
+class NewListDialog extends StatefulWidget {
+  const NewListDialog({super.key});
+
+  @override
+  State<NewListDialog> createState() => _NewListDialogState();
+}
+
+class _NewListDialogState extends State<NewListDialog> {
+  final TextEditingController _controller = TextEditingController();
+  ChecklistKind _kind = ChecklistKind.packing;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      setState(() => _errorText = '名前を入力してください');
+      return;
+    }
+    Navigator.of(context).pop((name: name, kind: _kind));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('新しいリスト'),
+      scrollable: true,
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildKind(
+              ChecklistKind.packing,
+              Icons.luggage_outlined,
+              '持ち物',
+              'カテゴリごとに並べます',
+            ),
+            const SizedBox(height: 8),
+            _buildKind(
+              ChecklistKind.todo,
+              Icons.schedule,
+              'TODO',
+              '時刻と目安時間を付けられます',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              decoration: InputDecoration(
+                labelText: '名前',
+                errorText: _errorText,
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(onPressed: _submit, child: const Text('作成')),
+      ],
+    );
+  }
+
+  Widget _buildKind(
+    ChecklistKind kind,
+    IconData icon,
+    String label,
+    String description,
+  ) {
+    final design = AppDesign.of(context);
+    final selected = kind == _kind;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: design.card,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(design.menuRadius),
+          side: BorderSide(
+            color: selected ? design.primary : design.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: ListTile(
+          leading: Icon(icon),
+          title: Text(label),
+          subtitle: Text(
+            description,
+            style: TextStyle(fontSize: 12, color: design.cardSecondary),
+          ),
+          trailing: selected ? Icon(Icons.check, color: design.primary) : null,
+          onTap: () => setState(() => _kind = kind),
+        ),
+      ),
+    );
+  }
+}

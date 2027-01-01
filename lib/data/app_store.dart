@@ -10,6 +10,7 @@ import '../models/checklist.dart';
 import '../models/item_category.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
+import '../models/todo_item.dart';
 import '../models/trip_review.dart';
 import 'app_storage.dart';
 import 'reorder.dart';
@@ -111,8 +112,11 @@ class AppStore extends ChangeNotifier {
   }
 
   /// チェックリストを作り、表示を切り替える。
-  Checklist addChecklist(String name) {
-    final checklist = Checklist(name: name);
+  Checklist addChecklist(
+    String name, {
+    ChecklistKind kind = ChecklistKind.packing,
+  }) {
+    final checklist = Checklist(name: name, kind: kind);
     checklists.add(checklist);
     _data.currentChecklistId = checklist.id;
     _changed();
@@ -273,6 +277,67 @@ class AppStore extends ChangeNotifier {
     categoryId: item.categoryId,
     fromTemplate: true,
   );
+
+  // ---------- TODO ----------
+
+  void addTodo(
+    Checklist checklist, {
+    required String name,
+    int? startMinute,
+    int? durationMinutes,
+  }) {
+    checklist.todos.add(
+      TodoItem(
+        name: name,
+        startMinute: startMinute,
+        durationMinutes: durationMinutes,
+      ),
+    );
+    _changed();
+  }
+
+  /// TODO の内容をまとめて変える。時刻や目安時間は、null を渡すと「なし」になる。
+  void updateTodo(
+    TodoItem todo, {
+    required String name,
+    required int? startMinute,
+    required int? durationMinutes,
+  }) {
+    todo
+      ..name = name
+      ..startMinute = startMinute
+      ..durationMinutes = durationMinutes;
+    _changed();
+  }
+
+  void renameTodo(TodoItem todo, String name) {
+    todo.name = name;
+    _changed();
+  }
+
+  void setTodoDone(TodoItem todo, bool isDone) {
+    todo.isDone = isDone;
+    _changed();
+  }
+
+  /// TODO を削除し、元に戻すときのために削除前の位置を返す。
+  int deleteTodo(Checklist checklist, TodoItem todo) {
+    final index = _removeFrom(checklist.todos, todo);
+    _changed();
+    return index;
+  }
+
+  void restoreTodo(Checklist checklist, TodoItem todo, int index) {
+    _insertInto(checklist.todos, todo, index);
+    _changed();
+  }
+
+  void uncheckAllTodos(Checklist checklist) {
+    for (final todo in checklist.todos) {
+      todo.isDone = false;
+    }
+    _changed();
+  }
 
   // ---------- カテゴリ ----------
 
