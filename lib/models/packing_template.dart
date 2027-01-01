@@ -29,22 +29,37 @@ class TemplateItem implements CategorizedItem {
 class PackingTemplate {
   PackingTemplate({required this.name, List<TemplateItem>? items})
     : id = generateId(),
-      items = items ?? [];
+      items = items ?? [],
+      keptNames = {},
+      skippedNames = {};
 
   PackingTemplate.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       name = json['name'] as String,
       items = (json['items'] as List<dynamic>)
           .map((entry) => TemplateItem.fromJson(entry as Map<String, dynamic>))
-          .toList();
+          .toList(),
+      keptNames = _parseNames(json['keptNames']),
+      skippedNames = _parseNames(json['skippedNames']);
+
+  static Set<String> _parseNames(dynamic json) =>
+      (json as List<dynamic>?)?.cast<String>().toSet() ?? {};
 
   final String id;
   String name;
   final List<TemplateItem> items;
 
+  /// 見直しの「外す？」で「今のまま」を選んだ物の名前。もう「外す？」に出さない。
+  final Set<String> keptNames;
+
+  /// 見直しの「足す？」で「今のまま」を選んだ物の名前。もう「足す？」に出さない。
+  final Set<String> skippedNames;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'items': items.map((item) => item.toJson()).toList(),
+    if (keptNames.isNotEmpty) 'keptNames': keptNames.toList(),
+    if (skippedNames.isNotEmpty) 'skippedNames': skippedNames.toList(),
   };
 }

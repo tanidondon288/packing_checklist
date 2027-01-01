@@ -334,6 +334,7 @@ void main() {
 
       expect(store.suggestedChecklistName(ski), '2026/01/05 長野スキー');
       store.addTemplateItems(
+        ski,
         store.newItemsFromTemplate(ski),
         checklistName: '家族でスキー',
       );
@@ -344,13 +345,14 @@ void main() {
     test('テンプレートから追加済みの持ち物があれば、名前を勧めず、リスト名も変えない', () async {
       final store = await loadedStore();
       store.addTemplateItems(
+        domestic(store),
         domestic(store).items.take(2).toList(),
         checklistName: '冬の旅行',
       );
 
       final ski = store.templates.firstWhere((t) => t.name == '長野スキー');
       expect(store.suggestedChecklistName(ski), isNull);
-      store.addTemplateItems(store.newItemsFromTemplate(ski));
+      store.addTemplateItems(ski, store.newItemsFromTemplate(ski));
 
       expect(store.currentChecklist.name, '冬の旅行');
     });

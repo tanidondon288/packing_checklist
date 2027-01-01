@@ -8,10 +8,12 @@ import '../widgets/inline_name_editor.dart';
 import '../widgets/name_dialog.dart';
 import '../widgets/selection_mode.dart';
 import 'template_edit_screen.dart';
+import 'template_review_screen.dart';
 
 /// テンプレートの一覧画面。
 ///
 /// 名前のタップで名前を変更し、それ以外の場所か「＞」で中身の編集画面を開く。
+/// 旅行の記録から見直せるテンプレートには「見直し」のボタンを出す。
 /// 長押しで並び替え、右上の「⋮」→「選択」で削除する。
 class TemplatesScreen extends StatefulWidget {
   const TemplatesScreen({super.key, required this.store});
@@ -36,6 +38,15 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       MaterialPageRoute<void>(
         builder: (context) =>
             TemplateEditScreen(store: _store, template: template),
+      ),
+    );
+  }
+
+  void _openReview(PackingTemplate template) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            TemplateReviewScreen(store: _store, template: template),
       ),
     );
   }
@@ -228,6 +239,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       );
     }
 
+    final improvementCount = _store.improvementsOf(template).length;
+
     // 名前のタップは名前の変更。行のそれ以外の場所と「＞」は中身の編集を開く。
     return ListTile(
       title: InlineNameEditor(
@@ -237,10 +250,29 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       ),
       subtitle: subtitle,
       onTap: () => _openTemplate(template),
-      trailing: IconButton(
-        icon: const Icon(Icons.chevron_right),
-        tooltip: '中身を編集',
-        onPressed: () => _openTemplate(template),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (improvementCount > 0)
+            // 幅は固定にする。Web 版では、日本語フォントの読み込み前に測った幅だと
+            // 文字が切れるため。
+            SizedBox(
+              width: 96,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  textStyle: const TextStyle(fontSize: 13),
+                ),
+                onPressed: () => _openReview(template),
+                child: Text('見直し $improvementCount件', maxLines: 1),
+              ),
+            ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right),
+            tooltip: '中身を編集',
+            onPressed: () => _openTemplate(template),
+          ),
+        ],
       ),
     );
   }

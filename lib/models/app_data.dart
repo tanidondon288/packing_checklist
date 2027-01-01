@@ -195,7 +195,11 @@ class AppData {
       }
     }
     for (final review in reviews) {
-      for (final item in [...review.unused, ...review.missing]) {
+      for (final item in [
+        ...review.unused,
+        ...review.missing,
+        ...?review.ownItems,
+      ]) {
         if (!categoryIds.contains(item.categoryId)) {
           item.categoryId = fallbackId;
         }
