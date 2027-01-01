@@ -58,6 +58,18 @@ void main() {
     expect(AppDesignId.fromName('dark'), AppDesignId.dark);
   });
 
+  test('デザインは系統ごとにまとまって並び、どの系統にも2つ以上ある', () {
+    final groups = AppDesignId.values.map((id) => id.group).toList();
+    final order = [
+      for (var i = 0; i < groups.length; i++)
+        if (i == 0 || groups[i] != groups[i - 1]) groups[i],
+    ];
+    expect(order, AppDesignGroup.values);
+    for (final group in AppDesignGroup.values) {
+      expect(groups.where((g) => g == group).length, greaterThan(1));
+    }
+  });
+
   test('選んだデザインを保存し、読み込み直しても残る', () async {
     final store = AppStore();
     await store.load();
@@ -159,7 +171,7 @@ void main() {
 
       final palette = categoryPaletteOf(design);
       expect(palette.keys, orderedEquals(categoryColorTable.keys));
-      expect(palette.values.map((c) => c.background).toSet(), hasLength(45));
+      expect(palette.values.map((c) => c.background).toSet(), hasLength(58));
       for (final MapEntry(:key, value: colors) in palette.entries) {
         expect(
           contrast(colors.background, colors.foreground),

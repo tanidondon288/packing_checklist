@@ -150,8 +150,16 @@ void main() {
       expect(used, categoryColorTable.keys.toSet());
     });
 
-    test('カテゴリの色は45色で、以前の25色のキーも今の色に置き換わる', () {
-      expect(categoryColorTable, hasLength(45));
+    test('カテゴリの色は58色で、以前の25色のキーも今の色に置き換わる', () {
+      expect(categoryColorTable, hasLength(58));
+      // 緑系（10色）以外は、どの系統も8色にそろえる。
+      for (final group in CategoryColorGroup.values) {
+        expect(
+          categoryColorTable.values.where((value) => value.group == group),
+          hasLength(group == CategoryColorGroup.green ? 10 : 8),
+          reason: group.label,
+        );
+      }
 
       // 以前の25色で使っていたキー。保存データに残っていても色が決まる。
       const oldKeys = [

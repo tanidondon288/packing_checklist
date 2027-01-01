@@ -40,20 +40,62 @@ class DesignScreen extends StatelessWidget {
                 ],
               ),
               const _SectionTitle('色'),
-              for (final id in AppDesignId.values)
-                _DesignOption(
-                  key: ValueKey('design-${id.name}'),
-                  id: id,
-                  shape: store.shapeId,
-                  selected: id == store.designId,
-                  onTap: () => store.setDesign(id),
-                ),
+              for (final group in AppDesignGroup.values) ...[
+                _GroupTitle(group.label),
+                ..._buildRows(group),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+
+  /// [group] のデザインを、2つずつ横に並べる。
+  List<Widget> _buildRows(AppDesignGroup group) {
+    Widget option(AppDesignId id) => _DesignOption(
+      key: ValueKey('design-${id.name}'),
+      id: id,
+      shape: store.shapeId,
+      selected: id == store.designId,
+      onTap: () => store.setDesign(id),
+    );
+    final ids = AppDesignId.values.where((id) => id.group == group).toList();
+    return [
+      for (var i = 0; i < ids.length; i += 2)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: option(ids[i])),
+            Expanded(
+              child: i + 1 < ids.length
+                  ? option(ids[i + 1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+    ];
+  }
+}
+
+/// 色の系統（「青系」など）の見出し。
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 12, 6, 0),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: AppDesign.of(context).secondary,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 /// 「形」「色」の見出し。
@@ -107,7 +149,7 @@ class _ShapeOption extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
-              color: selected ? design.fab : design.separator,
+              color: selected ? design.ink : design.separator,
               width: selected ? 3 : 1,
             ),
           ),
@@ -143,8 +185,7 @@ class _ShapeOption extends StatelessWidget {
   }
 }
 
-/// デザイン1つ分の、名前と見本。
-
+/// デザイン1つ分の、見本と名前。
 class _DesignOption extends StatelessWidget {
   const _DesignOption({
     super.key,
@@ -169,17 +210,49 @@ class _DesignOption extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: selected ? design.ink : design.separator,
+                    width: selected ? 3 : 1,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  // 見本の中はタップできず、読み上げもしない。
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      // 実際の大きさで並べてから、枠の幅に合わせて縮める。
+                      child: FittedBox(
+                        fit: BoxFit.fitWidth,
+                        child: SizedBox(
+                          width: 230,
+                          child: Theme(
+                            data: appThemeOf(id, shape),
+                            child: const _DesignPreview(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     selected ? Icons.check_circle : Icons.circle_outlined,
-                    color: selected ? design.fab : design.secondary,
+                    size: 20,
+                    color: selected ? design.ink : design.secondary,
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +260,7 @@ class _DesignOption extends StatelessWidget {
                         Text(
                           id.label,
                           style: const TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -202,29 +275,6 @@ class _DesignOption extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? design.fab : design.separator,
-                    width: selected ? 3 : 1,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  // 見本の中はタップできず、読み上げもしない。
-                  child: ExcludeSemantics(
-                    child: IgnorePointer(
-                      child: Theme(
-                        data: appThemeOf(id, shape),
-                        child: const _DesignPreview(),
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),
