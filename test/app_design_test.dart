@@ -171,7 +171,7 @@ void main() {
 
       final palette = categoryPaletteOf(design);
       expect(palette.keys, orderedEquals(categoryColorTable.keys));
-      expect(palette.values.map((c) => c.background).toSet(), hasLength(54));
+      expect(palette.values.map((c) => c.background).toSet(), hasLength(72));
       for (final MapEntry(:key, value: colors) in palette.entries) {
         expect(
           contrast(colors.background, colors.foreground),
