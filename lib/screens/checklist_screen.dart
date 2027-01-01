@@ -304,7 +304,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
     if (result == null) return;
 
-    _store.addTemplateItems(newItems, checklistName: result.checklistName);
+    _store.addTemplateItems(
+      template,
+      newItems,
+      checklistName: result.checklistName,
+    );
   }
 
   /// 表示中のチェックリストの持ち物を、新しいテンプレートとして保存する。

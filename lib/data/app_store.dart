@@ -16,6 +16,7 @@ import 'app_storage.dart';
 import 'forgotten_ranking.dart';
 import 'packing_suggestions.dart';
 import 'reorder.dart';
+import 'template_improvements.dart';
 
 /// アプリのデータを持ち、変更と保存を受け持つ。
 ///
@@ -129,6 +130,7 @@ class AppStore extends ChangeNotifier {
   Checklist addChecklistFromTemplate(String name, PackingTemplate template) {
     final checklist = Checklist(name: name);
     checklist.items.addAll(template.items.map(_itemFromTemplate));
+    checklist.templateIds.add(template.id);
     checklists.add(checklist);
     _data.currentChecklistId = checklist.id;
     _changed();
@@ -259,9 +261,10 @@ class AppStore extends ChangeNotifier {
         ' ${template.name}';
   }
 
-  /// テンプレートの持ち物 [templateItems] を、表示中のチェックリストに追加する。
+  /// [template] の持ち物のうち [templateItems] を、表示中のチェックリストに追加する。
   /// [checklistName] を渡すと、チェックリストの名前も変える。
   void addTemplateItems(
+    PackingTemplate template,
     List<TemplateItem> templateItems, {
     String? checklistName,
   }) {
@@ -270,6 +273,8 @@ class AppStore extends ChangeNotifier {
       reviewOf(currentChecklist)?.name = checklistName;
     }
     currentChecklist.items.addAll(templateItems.map(_itemFromTemplate));
+    final templateIds = currentChecklist.templateIds;
+    if (!templateIds.contains(template.id)) templateIds.add(template.id);
     _changed();
   }
 
@@ -465,7 +470,11 @@ class AppStore extends ChangeNotifier {
         ...checklist.todos,
       ],
       for (final template in templates) ...template.items,
-      for (final review in reviews) ...[...review.unused, ...review.missing],
+      for (final review in reviews) ...[
+        ...review.unused,
+        ...review.missing,
+        ...?review.ownItems,
+      ],
     ];
     for (final item in allItems) {
       if (ids.contains(item.categoryId)) {
@@ -613,6 +622,7 @@ class AppStore extends ChangeNotifier {
   /// [checklist] の振り返りを保存する。すでにあれば、その内容を置き換える。
   ///
   /// 忘れやすい物を数えるために、チェックのない物の名前も一緒に残す。
+  /// テンプレートの見直しのために、使ったテンプレートと自分で追加した物も残す。
   TripReview saveReview(
     Checklist checklist, {
     required List<ReviewItem> unused,
@@ -621,6 +631,9 @@ class AppStore extends ChangeNotifier {
     final existing = reviewOf(checklist);
     final uncheckedNames = _uncheckedNamesOf(checklist);
     if (existing != null) {
+      existing
+        ..templateIds = _templateIdsOf(checklist)
+        ..ownItems = _ownItemsOf(checklist);
       if (uncheckedNames != null) existing.uncheckedNames = uncheckedNames;
       updateReview(existing, unused: unused, missing: missing);
       return existing;
@@ -631,6 +644,8 @@ class AppStore extends ChangeNotifier {
       unused: unused,
       missing: missing,
       uncheckedNames: uncheckedNames ?? const [],
+      templateIds: _templateIdsOf(checklist),
+      ownItems: _ownItemsOf(checklist),
     );
     reviews.insert(0, review);
     _changed();
@@ -689,8 +704,11 @@ class AppStore extends ChangeNotifier {
     final checklist = checklists
         .where((checklist) => checklist.id == review.checklistId)
         .firstOrNull;
-    if (checklist == null) return null;
+    return checklist == null ? null : _closestTemplateTo(checklist);
+  }
 
+  /// [checklist] と持ち物の名前が最もよく重なるテンプレート。重なりがなければ null を返す。
+  PackingTemplate? _closestTemplateTo(Checklist checklist) {
     final names = checklist.items.map((item) => item.name).toSet();
     PackingTemplate? best;
     var bestScore = 0.0;
@@ -812,6 +830,98 @@ class AppStore extends ChangeNotifier {
         _insertInto(items, item, index);
       }
       checklist.suggestionsDone = false;
+      _changed();
+    };
+  }
+
+  // ---------- テンプレートの見直し ----------
+
+  /// [checklist] に使ったテンプレートのID。
+  ///
+  /// 記録がなかった頃のリストでは、持ち物の重なりから推測する。
+  List<String> _templateIdsOf(Checklist checklist) {
+    if (checklist.templateIds.isNotEmpty) return List.of(checklist.templateIds);
+    if (!checklist.items.any((item) => item.fromTemplate)) return const [];
+    return [?_closestTemplateTo(checklist)?.id];
+  }
+
+  /// [checklist] に、テンプレートからではなく自分で追加した物。
+  List<ReviewItem> _ownItemsOf(Checklist checklist) => [
+    for (final item in checklist.items)
+      if (!item.fromTemplate)
+        ReviewItem(name: item.name, categoryId: item.categoryId),
+  ];
+
+  /// [template] の見直し。このテンプレートを使った旅行の振り返りから作る。
+  ///
+  /// 使ったテンプレートの記録がない古い振り返りは、元のチェックリストが
+  /// 残っているときだけ、そこから推測して使う。
+  TemplateImprovements improvementsOf(PackingTemplate template) {
+    final trips = <TemplateTrip>[];
+    for (final review in reviews) {
+      final checklist = checklists
+          .where((checklist) => checklist.id == review.checklistId)
+          .firstOrNull;
+      final templateIds =
+          review.templateIds ??
+          (checklist == null ? const <String>[] : _templateIdsOf(checklist));
+      if (!templateIds.contains(template.id)) continue;
+      trips.add(
+        TemplateTrip(
+          review: review,
+          ownItems:
+              review.ownItems ??
+              (checklist == null ? const [] : _ownItemsOf(checklist)),
+        ),
+      );
+    }
+    return improvementsFor(template, trips);
+  }
+
+  /// 見直しで選んだ答えを [template] に反映する。
+  ///
+  /// [keep] は外さない物、[skip] は足さない物で、どちらも次から提案しない。
+  /// 元に戻す処理を返す。反映したあとに変えたほかの持ち物は、元に戻してもそのまま残る。
+  VoidCallback applyImprovements(
+    PackingTemplate template, {
+    required Iterable<TemplateImprovement> remove,
+    required Iterable<TemplateImprovement> add,
+    required Iterable<TemplateImprovement> keep,
+    required Iterable<TemplateImprovement> skip,
+  }) {
+    final items = template.items;
+    final removedNames = remove.map((improvement) => improvement.name).toSet();
+    final removed = items.indexed
+        .where((entry) => removedNames.contains(entry.$2.name))
+        .toList();
+    final added = [
+      for (final improvement in add)
+        TemplateItem(
+          name: improvement.name,
+          categoryId: improvement.categoryId,
+        ),
+    ];
+    final kept = keep.map((improvement) => improvement.name).toSet();
+    final skipped = skip.map((improvement) => improvement.name).toSet();
+    items
+      ..removeWhere((item) => removedNames.contains(item.name))
+      ..addAll(added);
+    template.keptNames.addAll(kept);
+    template.skippedNames.addAll(skipped);
+    _changed();
+
+    return () {
+      items.removeWhere(added.contains);
+      // 戻すまでの間にカテゴリが削除されていたら、「未分類」に入れる。
+      final categoryIds = categories.map((category) => category.id).toSet();
+      for (final (index, item) in removed) {
+        if (!categoryIds.contains(item.categoryId)) {
+          item.categoryId = defaultCategoryId;
+        }
+        _insertInto(items, item, index);
+      }
+      template.keptNames.removeAll(kept);
+      template.skippedNames.removeAll(skipped);
       _changed();
     };
   }
