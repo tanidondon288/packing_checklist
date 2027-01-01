@@ -10,10 +10,10 @@ import '../widgets/name_dialog.dart';
 import '../widgets/swipe_action_row.dart';
 import '../widgets/todo_dialog.dart';
 
-/// TODO のリスト [checklist] を表示する画面。時刻のあるものを時刻順に並べる。
+/// TODO のリスト [checklist] を表示する画面。カテゴリごとに分け、その中を時刻順に並べる。
 ///
 /// チェックボックスで完了、名前のタップで名前の編集、時刻か目安時間のタップで
-/// すべての内容の編集ができる。左スワイプでは「編集」と「削除」を出す。
+/// すべての内容の編集ができる。長押しで順番を変えられる。左スワイプでは「編集」と「削除」を出す。
 class TodoListView extends StatelessWidget {
   const TodoListView({
     super.key,
@@ -31,7 +31,10 @@ class TodoListView extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final result = await showDialog<TodoDialogResult>(
       context: context,
-      builder: (context) => const TodoDialog(),
+      builder: (context) => TodoDialog(
+        categories: store.categories,
+        initialCategoryId: store.defaultCategoryId,
+      ),
     );
     if (result == null) return;
 
@@ -39,14 +42,20 @@ class TodoListView extends StatelessWidget {
       checklist,
       name: result.name,
       startMinute: result.startMinute,
+      endMinute: result.endMinute,
       durationMinutes: result.durationMinutes,
+      categoryId: result.categoryId,
     );
   }
 
   Future<void> _edit(BuildContext context, TodoItem todo) async {
     final result = await showDialog<TodoDialogResult>(
       context: context,
-      builder: (context) => TodoDialog(initial: todo),
+      builder: (context) => TodoDialog(
+        initial: todo,
+        categories: store.categories,
+        initialCategoryId: todo.categoryId,
+      ),
     );
     if (result == null) return;
 
@@ -54,7 +63,9 @@ class TodoListView extends StatelessWidget {
       todo,
       name: result.name,
       startMinute: result.startMinute,
+      endMinute: result.endMinute,
       durationMinutes: result.durationMinutes,
+      categoryId: result.categoryId,
     );
   }
 
@@ -71,6 +82,26 @@ class TodoListView extends StatelessWidget {
             label: '元に戻す',
             onPressed: () => store.restoreTodo(checklist, todo, index),
           ),
+        ),
+      );
+  }
+
+  /// 長押しで動かした TODO を移す。時刻順に戻ったときは、その理由を知らせる。
+  void _move(BuildContext context, TodoItem todo, ItemMove<TodoItem> to) {
+    final placed = store.moveTodo(
+      checklist,
+      todo,
+      to.categoryId,
+      after: to.after,
+      before: to.before,
+    );
+    if (placed) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('時刻の順に並べました。順番を変えられるのは、同じ時刻か、時刻のないものどうしです。'),
+          persist: false,
         ),
       );
   }
@@ -152,17 +183,20 @@ class TodoListView extends StatelessWidget {
                         ),
                       ),
                     )
-                  : ListView(
-                      // 最後の行が＋ボタンに隠れないよう、下に余白を取る。
-                      padding: const EdgeInsets.only(bottom: 88),
-                      children: [
-                        ..._buildSection(context, '時刻あり', checklist.timedTodos),
-                        ..._buildSection(
-                          context,
-                          '時刻なし',
-                          checklist.untimedTodos,
-                        ),
-                      ],
+                  : GroupedItemList<TodoItem>(
+                      categories: store.categories,
+                      defaultCategoryId: store.defaultCategoryId,
+                      items: checklist.sortedTodos,
+                      headerTrailing: (category) {
+                        final inCategory = todos.where(
+                          (todo) => todo.categoryId == category.id,
+                        );
+                        final done = inCategory.where((todo) => todo.isDone);
+                        return '${done.length} / ${inCategory.length}';
+                      },
+                      onMove: (todo, to) => _move(context, todo, to),
+                      itemBuilder: _buildTile,
+                      swipeActions: (todo) => _swipeActions(context, todo),
                     ),
             ),
           ],
@@ -171,61 +205,56 @@ class TodoListView extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildSection(
-    BuildContext context,
-    String title,
-    List<TodoItem> todos,
-  ) {
-    if (todos.isEmpty) return const [];
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppDesign.of(context).secondary,
-          ),
-        ),
-      ),
-      for (final todo in todos)
-        CardSegment(
-          key: ValueKey(todo.id),
-          isFirst: todo == todos.first,
-          isLast: todo == todos.last,
-          child: SwipeActionRow(
-            actions: [
-              SwipeAction(
-                label: '編集',
-                icon: Icons.edit_outlined,
-                color: AppDesign.of(context).cardSecondary,
-                onPressed: () => _edit(context, todo),
-              ),
-              SwipeAction(
-                label: '削除',
-                icon: Icons.delete_outline,
-                color: Theme.of(context).colorScheme.error,
-                onPressed: () => _deleteWithUndo(context, todo),
-              ),
-            ],
-            child: _buildTile(context, todo),
-          ),
-        ),
-    ];
-  }
+  List<SwipeAction> _swipeActions(BuildContext context, TodoItem todo) => [
+    SwipeAction(
+      label: '編集',
+      icon: Icons.edit_outlined,
+      color: AppDesign.of(context).cardSecondary,
+      onPressed: () => _edit(context, todo),
+    ),
+    SwipeAction(
+      label: '削除',
+      icon: Icons.delete_outline,
+      color: Theme.of(context).colorScheme.error,
+      onPressed: () => _deleteWithUndo(context, todo),
+    ),
+  ];
 
   Widget _buildTile(BuildContext context, TodoItem todo) {
     final design = AppDesign.of(context);
-    final startMinute = todo.startMinute;
-    final duration = todo.durationMinutes;
+    final start = todo.startMinute;
+    final end = todo.endMinute;
+    final duration = todo.estimatedMinutes;
+    final timeColor = todo.isDone ? design.cardSecondary : design.cardInk;
 
     /// タップすると編集のダイアログを開く文字（時刻と目安時間）。
-    Widget editable(String text, TextStyle style) => InkWell(
+    Widget editable(InlineSpan text) => InkWell(
       onTap: () => _edit(context, todo),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text(text, style: style),
+        child: Text.rich(text),
       ),
+    );
+
+    // 開始は大きく、終了はその下に「〜9:00」と小さく出す。
+    final time = TextSpan(
+      children: [
+        if (start != null)
+          TextSpan(
+            text: formatMinute(start),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: timeColor,
+            ),
+          ),
+        if (start != null && end != null) const TextSpan(text: '\n'),
+        if (end != null)
+          TextSpan(
+            text: '〜${formatMinute(end)}',
+            style: TextStyle(fontSize: 13, color: timeColor),
+          ),
+      ],
     );
 
     return ListTile(
@@ -238,19 +267,8 @@ class TodoListView extends StatelessWidget {
       title: Row(
         children: [
           SizedBox(
-            width: 52,
-            child: startMinute == null
-                ? null
-                : editable(
-                    formatStartMinute(startMinute),
-                    TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: todo.isDone
-                          ? design.cardSecondary
-                          : design.cardInk,
-                    ),
-                  ),
+            width: 58,
+            child: start == null && end == null ? null : editable(time),
           ),
           Expanded(
             child: InlineNameEditor(
@@ -270,8 +288,10 @@ class TodoListView extends StatelessWidget {
       trailing: duration == null
           ? null
           : editable(
-              formatDuration(duration),
-              TextStyle(fontSize: 13, color: design.cardSecondary),
+              TextSpan(
+                text: formatDuration(duration),
+                style: TextStyle(fontSize: 13, color: design.cardSecondary),
+              ),
             ),
     );
   }

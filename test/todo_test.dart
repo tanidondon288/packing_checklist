@@ -26,8 +26,8 @@ Future<AppStore> todoStore() async {
 void main() {
   group('TODOのデータ', () {
     test('時刻と長さを読みやすい形にする', () {
-      expect(formatStartMinute(490), '8:10');
-      expect(formatStartMinute(5), '0:05');
+      expect(formatMinute(490), '8:10');
+      expect(formatMinute(5), '0:05');
       expect(formatDuration(30), '30分');
       expect(formatDuration(60), '1時間');
       expect(formatDuration(80), '1時間20分');
@@ -36,27 +36,82 @@ void main() {
     test('時刻順に並べ、終わっていない分の目安時間を合計する', () async {
       final store = await todoStore();
       final list = store.currentChecklist;
-      expect(list.timedTodos.map((t) => t.name), ['朝ごはん', '家を出る', '戸締まり']);
-      expect(list.untimedTodos.map((t) => t.name), ['電話する']);
+      expect(list.sortedTodos.map((t) => t.name), [
+        ...['朝ごはん', '家を出る', '戸締まり', '電話する'],
+      ]);
       expect(list.remainingMinutes, 80);
-      store.setTodoDone(list.timedTodos.first, true);
+      store.setTodoDone(list.sortedTodos.first, true);
       expect(list.remainingMinutes, 50);
+    });
+
+    test('終了だけなら終了の時刻で並べ、開始と終了から長さを求める', () async {
+      final store = await todoStore();
+      final list = store.currentChecklist;
+      store
+        ..addTodo(list, name: '終了だけ', endMinute: 450)
+        ..addTodo(list, name: '両方', startMinute: 600, endMinute: 660)
+        ..addTodo(list, name: '夜行バス', startMinute: 1380, endMinute: 60)
+        ..addTodo(
+          list,
+          name: '目安あり',
+          startMinute: 700,
+          endMinute: 760,
+          durationMinutes: 10,
+        );
+      expect(list.sortedTodos.map((t) => t.name), [
+        ...['朝ごはん', '終了だけ', '家を出る', '戸締まり'],
+        ...['両方', '目安あり', '夜行バス', '電話する'],
+      ]);
+      int? minutes(String name) =>
+          list.todos.firstWhere((t) => t.name == name).estimatedMinutes;
+      expect(minutes('終了だけ'), isNull);
+      expect(minutes('両方'), 60);
+      // 日付をまたぐときは、次の日の終了とみなす。
+      expect(minutes('夜行バス'), 120);
+      expect(minutes('目安あり'), 10);
+      expect(minutesBetween(600, 600), isNull);
+    });
+
+    test('カテゴリを保存し、カテゴリを削除すると「未分類」になる', () async {
+      final store = await todoStore();
+      final category = store.addCategory('出発前');
+      store.addTodo(
+        store.currentChecklist,
+        name: 'ゴミ出し',
+        endMinute: 480,
+        categoryId: category.id,
+      );
+      await pumpEventQueue();
+      final reloaded = AppStore();
+      await reloaded.load();
+      final todo = reloaded.currentChecklist.todos.last;
+      expect(todo.endMinute, 480);
+      expect(todo.categoryId, category.id);
+      // カテゴリを選ばなければ「未分類」になる。
+      expect(
+        reloaded.currentChecklist.todos.first.categoryId,
+        reloaded.defaultCategoryId,
+      );
+      reloaded.deleteCategory(
+        reloaded.categories.firstWhere((c) => c.id == category.id),
+      );
+      expect(todo.categoryId, reloaded.defaultCategoryId);
     });
 
     test('保存して読み込んでも残り、種類のない古いリストは持ち物になる', () async {
       final store = await todoStore();
-      store.setTodoDone(store.currentChecklist.timedTodos.first, true);
+      store.setTodoDone(store.currentChecklist.sortedTodos.first, true);
       await pumpEventQueue();
       final reloaded = AppStore();
       await reloaded.load();
       final list = reloaded.currentChecklist;
       expect(list.kind, ChecklistKind.todo);
-      final first = list.timedTodos.first;
+      final first = list.sortedTodos.first;
       expect(
         (first.name, first.startMinute, first.durationMinutes, first.isDone),
         ('朝ごはん', 420, 30, true),
       );
-      expect(list.untimedTodos.single.durationMinutes, isNull);
+      expect(list.sortedTodos.last.durationMinutes, isNull);
 
       final old = Checklist.fromJson({'id': '1', 'name': '旅行', 'items': []});
       expect(old.kind, ChecklistKind.packing);
@@ -64,9 +119,87 @@ void main() {
     });
   });
 
+  group('TODOの並び替え', () {
+    List<String> names(AppStore store) =>
+        store.currentChecklist.sortedTodos.map((t) => t.name).toList();
+
+    TodoItem named(AppStore store, String name) =>
+        store.currentChecklist.todos.firstWhere((t) => t.name == name);
+
+    test('時刻なしどうしと、同じ時刻どうしの順番を変えられる', () async {
+      final store = await todoStore();
+      final list = store.currentChecklist;
+      store
+        ..addTodo(list, name: 'A')
+        ..addTodo(list, name: 'B');
+      expect(
+        store.moveTodo(
+          list,
+          named(store, 'B'),
+          store.defaultCategoryId,
+          after: named(store, '戸締まり'),
+          before: named(store, '電話する'),
+        ),
+        isTrue,
+      );
+      expect(names(store), ['朝ごはん', '家を出る', '戸締まり', 'B', '電話する', 'A']);
+
+      expect(
+        store.moveTodo(
+          list,
+          named(store, '戸締まり'),
+          store.defaultCategoryId,
+          after: named(store, '朝ごはん'),
+          before: named(store, '家を出る'),
+        ),
+        isTrue,
+      );
+      expect(names(store), ['朝ごはん', '戸締まり', '家を出る', 'B', '電話する', 'A']);
+
+      await pumpEventQueue();
+      final reloaded = AppStore();
+      await reloaded.load();
+      expect(names(reloaded), names(store));
+    });
+
+    test('時刻順と違う所に落とすと、時刻順に戻る', () async {
+      final store = await todoStore();
+      final list = store.currentChecklist;
+      store.addTodo(list, name: 'A');
+      // 時刻なしのものを一番上へ。時刻なしの中では先頭になる。
+      expect(
+        store.moveTodo(
+          list,
+          named(store, 'A'),
+          store.defaultCategoryId,
+          before: named(store, '朝ごはん'),
+        ),
+        isFalse,
+      );
+      expect(names(store), ['朝ごはん', '家を出る', '戸締まり', 'A', '電話する']);
+    });
+
+    test('別のカテゴリへ移せて、ほかのカテゴリの順番は変わらない', () async {
+      final store = await todoStore();
+      final list = store.currentChecklist;
+      final category = store.addCategory('出発前');
+      expect(store.moveTodo(list, named(store, '電話する'), category.id), isTrue);
+      expect(named(store, '電話する').categoryId, category.id);
+      expect(names(store), ['朝ごはん', '家を出る', '戸締まり', '電話する']);
+    });
+  });
+
   group('TODOの画面', () {
     Future<void> tapText(WidgetTester tester, String text) async {
       await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      final finder = find.byKey(ValueKey(key));
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
       await tester.pumpAndSettle();
     }
 
@@ -102,15 +235,39 @@ void main() {
       await tester.tap(find.byTooltip('TODOを追加'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('todo-name')), 'ゴミを出す');
-      await tapText(tester, '選ぶ');
+      await tapKey(tester, 'todo-time-開始');
       await tapText(tester, '決定');
       expect(find.text('9:00'), findsOneWidget);
-      await tapText(tester, '1時間30分');
+      // 終了は、開始の1時間後から選び始める。
+      await tapKey(tester, 'todo-time-終了');
+      await tapText(tester, '決定');
+      expect(find.text('10:00'), findsOneWidget);
+      expect(find.text('開始から終了まで 1時間'), findsOneWidget);
+      await tapKey(tester, 'todo-category');
+      await tapText(tester, '仕事');
       await tapText(tester, '追加');
 
       expect(find.text('ゴミを出す'), findsOneWidget);
-      expect(find.text('9:00'), findsOneWidget);
-      expect(find.text('0 / 1 件 完了　残り 約1時間30分'), findsOneWidget);
+      expect(find.text('9:00\n〜10:00'), findsOneWidget);
+      expect(find.text('仕事'), findsOneWidget);
+      expect(find.text('0 / 1 件 完了　残り 約1時間'), findsOneWidget);
+    });
+
+    testWidgets('カテゴリごとに分けて表示し、編集で移せる', (tester) async {
+      final store = await openTodos(tester);
+      // はじめは、すべて「未分類」にまとまっている。
+      expect(find.text('未分類'), findsOneWidget);
+      await tapText(tester, '7:00');
+      await tapKey(tester, 'todo-category');
+      await tapText(tester, '仕事');
+      await tapText(tester, '保存');
+      expect(find.text('仕事'), findsOneWidget);
+      expect(find.text('0 / 3'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('朝ごはん')).dy,
+        lessThan(tester.getTopLeft(find.text('未分類')).dy),
+      );
+      expect(named(store, '朝ごはん').startMinute, 420);
     });
 
     testWidgets('チェックすると残りが減り、一括解除で戻る', (tester) async {
@@ -141,8 +298,11 @@ void main() {
       expect(named(store, 'ホテルに電話').startMinute, isNull);
 
       await tapText(tester, '7:00');
-      await tester.tap(find.byTooltip('時刻をなしにする'));
+      await tester.ensureVisible(find.byTooltip('開始をなしにする'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('開始をなしにする'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('todo-duration')));
       await tester.enterText(
         find.byKey(const ValueKey('todo-duration')),
         '150',
@@ -150,6 +310,37 @@ void main() {
       await tapText(tester, '保存');
       expect(named(store, '朝ごはん').startMinute, isNull);
       expect(find.text('2時間30分'), findsOneWidget);
+    });
+
+    testWidgets('長押しで順番を変え、時刻順に戻ったときは知らせる', (tester) async {
+      final store = await openTodos(tester);
+      Future<void> dragTo(String name, String target, double dy) async {
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text(name)),
+        );
+        await tester.pump(const Duration(milliseconds: 700));
+        final distance =
+            tester.getCenter(find.text(target)).dy -
+            tester.getCenter(find.text(name)).dy +
+            dy;
+        for (var i = 0; i < 10; i++) {
+          await gesture.moveBy(Offset(0, distance / 10));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      List<String> names() =>
+          store.currentChecklist.sortedTodos.map((t) => t.name).toList();
+
+      await dragTo('戸締まり', '家を出る', -20);
+      expect(names(), ['朝ごはん', '戸締まり', '家を出る', '電話する']);
+      expect(find.textContaining('時刻の順に並べました'), findsNothing);
+
+      await dragTo('電話する', '朝ごはん', -20);
+      expect(names(), ['朝ごはん', '戸締まり', '家を出る', '電話する']);
+      expect(find.textContaining('時刻の順に並べました'), findsOneWidget);
     });
 
     testWidgets('左スワイプで編集と削除ができ、削除は元に戻せる', (tester) async {
@@ -178,6 +369,7 @@ void main() {
         store.currentChecklist,
         name: 'とても長い名前のやることを入れても折り返して表示する',
         startMinute: 1439,
+        endMinute: 1438,
         durationMinutes: 999,
       );
       for (final id in AppDesignId.values) {

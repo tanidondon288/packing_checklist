@@ -1,3 +1,4 @@
+import 'categorized_item.dart';
 import '../data/domestic_template.dart';
 import 'app_design_id.dart';
 import 'app_shape_id.dart';
@@ -184,7 +185,10 @@ class AppData {
     final categoryIds = categories.map((category) => category.id).toSet();
     final fallbackId = defaultCategoryId;
     for (final checklist in checklists) {
-      for (final item in checklist.items) {
+      for (final CategorizedItem item in [
+        ...checklist.items,
+        ...checklist.todos,
+      ]) {
         if (!categoryIds.contains(item.categoryId)) {
           item.categoryId = fallbackId;
         }

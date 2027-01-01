@@ -52,26 +52,25 @@ class Checklist {
   /// TODO。追加した順に並ぶ。持ち物のリストでは空のまま使わない。
   final List<TodoItem> todos;
 
-  /// 時刻のある TODO を時刻順に並べたもの。同じ時刻なら追加した順。
-  List<TodoItem> get timedTodos {
-    final timed = todos.indexed
-        .where((entry) => entry.$2.startMinute != null)
-        .toList();
-    timed.sort((a, b) {
-      final byTime = a.$2.startMinute!.compareTo(b.$2.startMinute!);
-      return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
-    });
-    return [for (final (_, todo) in timed) todo];
+  /// TODO を時刻順に並べたもの。時刻のないものは最後に並べる。
+  ///
+  /// 同じ時刻のものと、時刻のないものは、追加した順にする。
+  List<TodoItem> get sortedTodos {
+    const last = 24 * 60;
+    final sorted = todos.indexed.toList()
+      ..sort((a, b) {
+        final byTime = (a.$2.sortMinute ?? last).compareTo(
+          b.$2.sortMinute ?? last,
+        );
+        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, todo) in sorted) todo];
   }
 
-  /// 時刻のない TODO。追加した順。
-  List<TodoItem> get untimedTodos =>
-      todos.where((todo) => todo.startMinute == null).toList();
-
-  /// まだ終わっていない TODO の、目安時間の合計（分）。
+  /// まだ終わっていない TODO の、かかる時間の合計（分）。
   int get remainingMinutes => todos
       .where((todo) => !todo.isDone)
-      .fold(0, (sum, todo) => sum + (todo.durationMinutes ?? 0));
+      .fold(0, (sum, todo) => sum + (todo.estimatedMinutes ?? 0));
 
   Map<String, dynamic> toJson() => {
     'id': id,
