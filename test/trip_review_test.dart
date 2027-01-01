@@ -132,7 +132,7 @@ void main() {
   group('振り返りの画面', () {
     Future<AppStore> openReview(WidgetTester tester) async {
       // 縦に長い画面にして、すべての行を一度に表示する。
-      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.physicalSize = const Size(400, 2600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final store = await tripStore();
@@ -160,8 +160,9 @@ void main() {
     testWidgets('入力して保存し、選んだ物だけを反映して、元に戻せる', (tester) async {
       final store = await openReview(tester);
       final original = namesOf(domestic(store));
-      // チェックしていない物は候補に出ない。
-      expect(find.text('財布'), findsNothing);
+      // チェックしていない物も選べる。
+      expect(find.text('財布'), findsOneWidget);
+      await tapText(tester, '財布');
 
       await tapText(tester, 'パジャマ');
       await tapText(tester, '折りたたみ傘');
@@ -172,7 +173,7 @@ void main() {
       await tapText(tester, '振り返りを保存');
 
       final review = store.reviews.single;
-      expect(review.unused.map((item) => item.name), ['パジャマ', '折りたたみ傘']);
+      expect(review.unused.map((item) => item.name), ['財布', 'パジャマ', '折りたたみ傘']);
       expect(review.missing.map((item) => item.name), ['延長コード', 'サンダル']);
 
       // 追加は最初から選んであり、削除は選んでいない。

@@ -11,7 +11,7 @@ import 'review_reflect_screen.dart';
 
 /// 旅行の振り返りを入力する画面。
 ///
-/// 使わなかった物は、チェックを付けた持ち物からタップで選ぶ。足りなかった物は名前を書いて足す。
+/// 使わなかった物は、チェックリストの持ち物からタップで選ぶ（チェックの有無は問わない）。足りなかった物は名前を書いて足す。
 /// 保存すると、テンプレートへの反映画面に進む。
 class ReviewEditScreen extends StatefulWidget {
   const ReviewEditScreen({
@@ -57,10 +57,9 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
     final savedUnused = widget.review?.unused ?? const <ReviewItem>[];
     _candidates = [
       for (final item in widget.checklist?.items ?? const [])
-        if (item.isChecked)
-          ReviewItem(name: item.name, categoryId: item.categoryId),
+        ReviewItem(name: item.name, categoryId: item.categoryId),
     ];
-    // 保存したあとにチェックを外したり削除したりした物も、選んだまま残す。
+    // 保存したあとにチェックリストから削除した物も、選んだまま残す。
     final names = _candidates.map((item) => item.name).toSet();
     _candidates.addAll(savedUnused.where((item) => !names.contains(item.name)));
     final unusedNames = savedUnused.map((item) => item.name).toSet();
@@ -178,8 +177,8 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
                   _candidates.isEmpty
-                      ? 'チェックを付けた持ち物がありません。持って行った物にチェックを付けると、ここで選べます。'
-                      : '持って行った物（チェックを付けた物）から、タップで選びます。',
+                      ? '選べる持ち物がありません。'
+                      : 'チェックリストの持ち物から、タップで選びます。',
                   style: note,
                 ),
               ),
