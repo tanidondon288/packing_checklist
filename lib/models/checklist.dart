@@ -34,7 +34,8 @@ class Checklist {
           .toList(),
       items = (json['items'] as List<dynamic>)
           .map((entry) => PackingItem.fromJson(entry as Map<String, dynamic>))
-          .toList();
+          .toList(),
+      suggestionsDone = json['suggestionsDone'] as bool? ?? false;
 
   final String id;
   String name;
@@ -44,6 +45,9 @@ class Checklist {
   ///
   /// TODO のリストでは空のまま使わない。
   final List<PackingItem> items;
+
+  /// 振り返りからの提案を、反映したか見送ったら true。もうお知らせを出さない。
+  bool suggestionsDone = false;
 
   /// TODO。追加した順に並ぶ。持ち物のリストでは空のまま使わない。
   final List<TodoItem> todos;
@@ -74,6 +78,7 @@ class Checklist {
     'name': name,
     'kind': kind.name,
     'items': items.map((item) => item.toJson()).toList(),
+    if (suggestionsDone) 'suggestionsDone': true,
     if (todos.isNotEmpty) 'todos': todos.map((todo) => todo.toJson()).toList(),
   };
 }

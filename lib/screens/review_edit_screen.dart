@@ -266,7 +266,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
               selected: selected,
               child: ListTile(
                 title: _buildCandidateName(item),
-                trailing: _UnusedMark(selected: selected),
+                trailing: ReviewMark('使わなかった', width: 100, selected: selected),
                 onTap: () => _toggleUnused(item),
               ),
             ),
@@ -400,17 +400,26 @@ class ReviewSectionTitle extends StatelessWidget {
   );
 }
 
-/// 行の右に出す「使わなかった」の印。選ぶと塗りつぶす。
-class _UnusedMark extends StatelessWidget {
-  const _UnusedMark({required this.selected});
+/// 行の右に出す「使わなかった」「外す」などの印。選ぶと塗りつぶす。
+class ReviewMark extends StatelessWidget {
+  const ReviewMark(
+    this.label, {
+    super.key,
+    required this.width,
+    required this.selected,
+  });
 
+  final String label;
+
+  /// 幅は固定にする。Web 版では、日本語フォントの読み込み前に測った幅だと文字が切れるため。
+  final double width;
   final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final design = AppDesign.of(context);
     return Container(
-      width: 100,
+      width: width,
       height: 28,
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -419,7 +428,7 @@ class _UnusedMark extends StatelessWidget {
         border: Border.all(color: selected ? design.primary : design.outline),
       ),
       child: Text(
-        '使わなかった',
+        label,
         maxLines: 1,
         style: TextStyle(
           fontSize: 12,
