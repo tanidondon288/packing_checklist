@@ -13,6 +13,7 @@ import '../models/packing_template.dart';
 import '../models/todo_item.dart';
 import '../models/trip_review.dart';
 import 'app_storage.dart';
+import 'forgotten_ranking.dart';
 import 'packing_suggestions.dart';
 import 'reorder.dart';
 
@@ -560,13 +561,17 @@ class AppStore extends ChangeNotifier {
       reviews.where((review) => review.checklistId == checklist.id).firstOrNull;
 
   /// [checklist] の振り返りを保存する。すでにあれば、その内容を置き換える。
+  ///
+  /// 忘れやすい物を数えるために、チェックのない物の名前も一緒に残す。
   TripReview saveReview(
     Checklist checklist, {
     required List<ReviewItem> unused,
     required List<ReviewItem> missing,
   }) {
     final existing = reviewOf(checklist);
+    final uncheckedNames = _uncheckedNamesOf(checklist);
     if (existing != null) {
+      if (uncheckedNames != null) existing.uncheckedNames = uncheckedNames;
       updateReview(existing, unused: unused, missing: missing);
       return existing;
     }
@@ -575,10 +580,27 @@ class AppStore extends ChangeNotifier {
       name: checklist.name,
       unused: unused,
       missing: missing,
+      uncheckedNames: uncheckedNames ?? const [],
     );
     reviews.insert(0, review);
     _changed();
     return review;
+  }
+
+  /// [checklist] の、チェックのない物の名前。
+  ///
+  /// チェックが1つもないときは、チェックを使わなかったか一括解除したあとで、
+  /// 忘れたかどうかが分からないので null を返す。
+  List<String>? _uncheckedNamesOf(Checklist checklist) {
+    final checked = {
+      for (final item in checklist.items)
+        if (item.isChecked) item.name,
+    };
+    if (checked.isEmpty) return null;
+    return {
+      for (final item in checklist.items)
+        if (!checked.contains(item.name)) item.name,
+    }.toList();
   }
 
   /// 振り返りの内容を置き換える。元のチェックリストが削除されていても使える。
@@ -676,17 +698,28 @@ class AppStore extends ChangeNotifier {
 
   // ---------- 振り返りからの提案 ----------
 
-  /// [checklist] に出す提案。
+  /// 旅行の準備中のリストなら true。
   ///
-  /// 旅行の準備中のリストにだけ出すため、テンプレートの持ち物があり、
-  /// まだ振り返っていないリストに限る。反映したか見送ったあとも出さない。
+  /// テンプレートの持ち物があり、まだ振り返っていないリストを、準備中とみなす。
+  bool _isPreparing(Checklist checklist) =>
+      checklist.items.any((item) => item.fromTemplate) &&
+      reviewOf(checklist) == null;
+
+  /// 準備中の [checklist] に出す提案。反映したか見送ったあとは出さない。
   PackingSuggestions suggestionsOf(Checklist checklist) {
-    if (checklist.suggestionsDone ||
-        !checklist.items.any((item) => item.fromTemplate) ||
-        reviewOf(checklist) != null) {
+    if (checklist.suggestionsDone || !_isPreparing(checklist)) {
       return PackingSuggestions.none;
     }
     return suggestionsFor(checklist.items, reviews);
+  }
+
+  /// 準備中の [checklist] で「忘れやすい」の印を付ける物の名前。2回以上忘れた物に限る。
+  Set<String> forgettableNamesFor(Checklist checklist) {
+    if (!_isPreparing(checklist)) return const {};
+    return {
+      for (final item in forgottenItemsOf(reviews))
+        if (item.count >= 2) item.name,
+    };
   }
 
   /// 提案のお知らせを出すかどうかを変える。

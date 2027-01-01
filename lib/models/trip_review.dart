@@ -34,6 +34,7 @@ class TripReview {
     required this.name,
     required this.unused,
     required this.missing,
+    this.uncheckedNames = const [],
   }) : id = generateId();
 
   TripReview.fromJson(Map<String, dynamic> json)
@@ -41,7 +42,11 @@ class TripReview {
       checklistId = json['checklistId'] as String,
       name = json['name'] as String,
       unused = _parseItems(json['unused']),
-      missing = _parseItems(json['missing']);
+      missing = _parseItems(json['missing']),
+      // この項目がない古い保存データでは、チェックの有無が分からないので空にする。
+      uncheckedNames =
+          (json['uncheckedNames'] as List<dynamic>?)?.cast<String>() ??
+          const [];
 
   static List<ReviewItem> _parseItems(dynamic json) => (json as List<dynamic>)
       .map((entry) => ReviewItem.fromJson(entry as Map<String, dynamic>))
@@ -61,11 +66,17 @@ class TripReview {
   /// 足りなかった物。
   List<ReviewItem> missing;
 
+  /// 振り返ったとき、チェックリストにあるのにチェックがなかった物の名前。
+  ///
+  /// 使わなかった物も含む。忘れやすい物を数えるために使う。
+  List<String> uncheckedNames;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'checklistId': checklistId,
     'name': name,
     'unused': unused.map((item) => item.toJson()).toList(),
     'missing': missing.map((item) => item.toJson()).toList(),
+    if (uncheckedNames.isNotEmpty) 'uncheckedNames': uncheckedNames,
   };
 }

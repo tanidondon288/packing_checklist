@@ -19,6 +19,7 @@ import '../widgets/suggestion_banner.dart';
 import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
 import 'design_screen.dart';
+import 'forgotten_screen.dart';
 import 'review_edit_screen.dart';
 import 'reviews_screen.dart';
 import 'suggestions_screen.dart';
@@ -61,6 +62,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   /// 選択モードで選んだ持ち物のID。
   final Set<String> _selectedIds = {};
+
+  /// 「忘れやすい」の印を付ける持ち物の名前。画面を作り直すたびに求める。
+  Set<String> _forgettableNames = const {};
 
   /// 「すべて」と「未チェック」の表示を切り替える。
   void _toggleView() {
@@ -522,6 +526,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               onTap: () => _openScreen((store) => ReviewsScreen(store: store)),
             ),
             ListTile(
+              leading: const Icon(Icons.leaderboard_outlined),
+              title: const Text('忘れやすい物'),
+              onTap: () =>
+                  _openScreen((store) => ForgottenScreen(store: store)),
+            ),
+            ListTile(
               leading: const Icon(Icons.label_outline),
               title: const Text('カテゴリの編集'),
               onTap: () =>
@@ -741,6 +751,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       );
     }
 
+    _forgettableNames = _store.forgettableNamesFor(_store.currentChecklist);
     final visibleItems = _visibleItems(items);
     final suggestions = _isSelecting
         ? PackingSuggestions.none
@@ -871,6 +882,35 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         name: item.name,
         style: nameStyle,
         onChanged: (name) => _store.renameItem(item, name),
+      ),
+      // チェックしたら、もう忘れないので印を消す。
+      trailing: !item.isChecked && _forgettableNames.contains(item.name)
+          ? const _ForgettableMark()
+          : null,
+    );
+  }
+}
+
+/// 前に2回以上忘れた持ち物に付ける「忘れやすい」の印。
+class _ForgettableMark extends StatelessWidget {
+  const _ForgettableMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final design = AppDesign.of(context);
+    // 幅は固定にする。Web 版では、日本語フォントの読み込み前に測った幅だと文字が切れるため。
+    return Container(
+      width: 76,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(design.labelRadius),
+        border: Border.all(color: design.outline),
+      ),
+      child: Text(
+        '忘れやすい',
+        maxLines: 1,
+        style: TextStyle(fontSize: 12, color: design.cardInk),
       ),
     );
   }
