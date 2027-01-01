@@ -42,14 +42,14 @@ class CategoryColorPicker extends StatelessWidget {
     );
   }
 
-  /// 系統1つ分の囲み。見出しの下に、その系統の色を並べる。
+  /// 系統1つ分の囲み。見出しの右に、その系統の色を1列に並べる。
   Widget _buildGroup(BuildContext context, CategoryColorGroup group) {
     final design = AppDesign.of(context);
     final palette = categoryPaletteOf(design);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(8, 5, 8, 8),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         // どのデザインでも囲みが分かるよう、カードの色に文字の色を薄く重ねる。
         color: Color.alphaBlend(
@@ -58,37 +58,44 @@ class CategoryColorPicker extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(math.min(design.cardRadius, 12)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            group.label,
-            style: TextStyle(color: design.cardInk, fontSize: 12),
+          SizedBox(
+            width: 76,
+            child: Text(
+              group.label,
+              style: TextStyle(color: design.cardInk, fontSize: 12),
+            ),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            // 幅390のスマホで8個ずつ並ぶ大きさにして、縦に長くなりすぎないようにする。
-            spacing: 5,
-            runSpacing: 6,
-            children: [
-              for (final MapEntry(:key, :value) in categoryColorTable.entries)
-                if (value.group == group)
-                  Semantics(
-                    label: '色 ${value.label}',
-                    selected: key == selectedKey,
-                    button: true,
-                    child: InkResponse(
-                      onTap: () => onSelected(key),
-                      radius: 18,
-                      child: CategoryColorDot(
-                        colors: palette[key]!,
-                        hasOutline: hasOutline,
-                        size: 30,
+          Expanded(
+            // 画面が狭いときは、折り返さずに縮めて1列に収める。
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                spacing: 5,
+                children: [
+                  for (final MapEntry(:key, :value)
+                      in categoryColorTable.entries)
+                    if (value.group == group)
+                      Semantics(
+                        label: '色 ${value.label}',
                         selected: key == selectedKey,
+                        button: true,
+                        child: InkResponse(
+                          onTap: () => onSelected(key),
+                          radius: 18,
+                          child: CategoryColorDot(
+                            colors: palette[key]!,
+                            hasOutline: hasOutline,
+                            size: 28,
+                            selected: key == selectedKey,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-            ],
+                ],
+              ),
+            ),
           ),
         ],
       ),

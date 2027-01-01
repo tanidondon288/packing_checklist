@@ -1136,6 +1136,11 @@ void main() {
       for (final group in CategoryColorGroup.values) {
         expect(find.text(group.label), findsOneWidget);
       }
+      // 1つの系統の色は、折り返さず1列に並ぶ。
+      expect(
+        tester.getCenter(find.bySemanticsLabel('色 白')).dy,
+        moreOrLessEquals(tester.getCenter(find.bySemanticsLabel('色 黒')).dy),
+      );
       await tester.ensureVisible(find.bySemanticsLabel('色 青'));
       await tester.tap(find.bySemanticsLabel('色 青'));
       await tester.ensureVisible(find.text('丸に線を付ける'));

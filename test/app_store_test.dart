@@ -150,13 +150,12 @@ void main() {
       expect(used, categoryColorTable.keys.toSet());
     });
 
-    test('カテゴリの色は58色で、以前の25色のキーも今の色に置き換わる', () {
-      expect(categoryColorTable, hasLength(58));
-      // 緑系（10色）以外は、どの系統も8色にそろえる。
+    test('カテゴリの色は9系統に6色ずつで、以前のキーも今の色に置き換わる', () {
+      expect(categoryColorTable, hasLength(54));
       for (final group in CategoryColorGroup.values) {
         expect(
           categoryColorTable.values.where((value) => value.group == group),
-          hasLength(group == CategoryColorGroup.green ? 10 : 8),
+          hasLength(6),
           reason: group.label,
         );
       }
@@ -175,6 +174,19 @@ void main() {
         expect(currentCategoryColorKey(key), isNotNull, reason: key);
       }
       expect(currentCategoryColorKey('deepBlue'), 'cyan');
+      // 整理してなくした色も、近い色に置き換わる。
+      for (final key in [
+        'mediumGray',
+        'softBlack',
+        'camel',
+        'dustyPink',
+        'fuchsia',
+        'dullPurple',
+        'skyBlue',
+        'denim',
+      ]) {
+        expect(currentCategoryColorKey(key), isNotNull, reason: key);
+      }
       expect(currentCategoryColorKey('unknown'), isNull);
       expect(currentCategoryColorKey(null), isNull);
     });

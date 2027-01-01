@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/checklist.dart';
+import '../models/packing_item.dart';
 import '../models/trip_review.dart';
 import '../theme/app_design.dart';
 import '../theme/app_theme.dart';
@@ -39,6 +40,9 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
   /// 使わなかった物の候補。
   late final List<ReviewItem> _candidates;
 
+  /// [_candidates] のうち、チェックリストにあるものと、そのチェックの有無。
+  final Map<ReviewItem, bool> _isChecked = {};
+
   /// [_candidates] のうち、使わなかった物として選んだもの。
   late final Set<ReviewItem> _unused;
 
@@ -55,10 +59,14 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
   void initState() {
     super.initState();
     final savedUnused = widget.review?.unused ?? const <ReviewItem>[];
-    _candidates = [
-      for (final item in widget.checklist?.items ?? const [])
-        ReviewItem(name: item.name, categoryId: item.categoryId),
-    ];
+    for (final item in widget.checklist?.items ?? const <PackingItem>[]) {
+      final candidate = ReviewItem(
+        name: item.name,
+        categoryId: item.categoryId,
+      );
+      _isChecked[candidate] = item.isChecked;
+    }
+    _candidates = _isChecked.keys.toList();
     // 保存したあとにチェックリストから削除した物も、選んだまま残す。
     final names = _candidates.map((item) => item.name).toSet();
     _candidates.addAll(savedUnused.where((item) => !names.contains(item.name)));
@@ -178,7 +186,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
                 child: Text(
                   _candidates.isEmpty
                       ? '選べる持ち物がありません。'
-                      : 'チェックリストの持ち物から、タップで選びます。',
+                      : 'チェックリストの持ち物から、タップで選びます。「✓」は、チェックを付けた物です。',
                   style: note,
                 ),
               ),
@@ -257,7 +265,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
             child: Semantics(
               selected: selected,
               child: ListTile(
-                title: Text(item.name),
+                title: _buildCandidateName(item),
                 trailing: _UnusedMark(selected: selected),
                 onTap: () => _toggleUnused(item),
               ),
@@ -267,6 +275,48 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
       }
     }
     return widgets;
+  }
+
+  /// 候補の名前。チェックを付けた物には「✓」を、付けていない物には「チェックなし」を添える。
+  Widget _buildCandidateName(ReviewItem item) {
+    final design = AppDesign.of(context);
+    final isChecked = _isChecked[item];
+    return Row(
+      children: [
+        SizedBox(
+          width: 28,
+          child: isChecked == true
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(
+                    Icons.check,
+                    size: 20,
+                    color: design.primary,
+                    semanticLabel: 'チェックあり',
+                  ),
+                )
+              : null,
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.name,
+                style: isChecked == false
+                    ? TextStyle(color: design.cardSecondary)
+                    : null,
+              ),
+              if (isChecked == false)
+                Text(
+                  'チェックなし',
+                  style: TextStyle(fontSize: 11, color: design.cardSecondary),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildAddForm() {

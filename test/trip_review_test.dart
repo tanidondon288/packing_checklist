@@ -160,6 +160,12 @@ void main() {
     testWidgets('入力して保存し、選んだ物だけを反映して、元に戻せる', (tester) async {
       final store = await openReview(tester);
       final original = namesOf(domestic(store));
+      // チェックの有無が分かる（付けたのはパジャマと折りたたみ傘の2つ）。
+      expect(find.byIcon(Icons.check), findsNWidgets(2));
+      expect(
+        find.text('チェックなし'),
+        findsNWidgets(store.currentChecklist.items.length - 2),
+      );
       // チェックしていない物も選べる。
       expect(find.text('財布'), findsOneWidget);
       await tapText(tester, '財布');
