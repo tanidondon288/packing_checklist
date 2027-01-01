@@ -286,13 +286,17 @@ class AppStore extends ChangeNotifier {
     Checklist checklist, {
     required String name,
     int? startMinute,
+    int? endMinute,
     int? durationMinutes,
+    String? categoryId,
   }) {
     checklist.todos.add(
       TodoItem(
         name: name,
         startMinute: startMinute,
+        endMinute: endMinute,
         durationMinutes: durationMinutes,
+        categoryId: categoryId ?? defaultCategoryId,
       ),
     );
     _changed();
@@ -303,13 +307,52 @@ class AppStore extends ChangeNotifier {
     TodoItem todo, {
     required String name,
     required int? startMinute,
+    required int? endMinute,
     required int? durationMinutes,
+    required String categoryId,
   }) {
     todo
       ..name = name
       ..startMinute = startMinute
-      ..durationMinutes = durationMinutes;
+      ..endMinute = endMinute
+      ..durationMinutes = durationMinutes
+      ..categoryId = categoryId;
     _changed();
+  }
+
+  /// TODO を、[categoryId] のカテゴリの [after] の後ろ（または [before] の前）へ動かす。
+  ///
+  /// 時刻順は変わらないので、順番を変えられるのは、時刻が同じものどうしと、
+  /// 時刻のないものどうしの中だけ。時刻順のために、落とした位置と違う所に
+  /// 並んだときは false を返す。
+  bool moveTodo(
+    Checklist checklist,
+    TodoItem todo,
+    String categoryId, {
+    TodoItem? after,
+    TodoItem? before,
+  }) {
+    final dropped = checklist.sortedTodos
+        .where((other) => other.categoryId == categoryId && other != todo)
+        .toList();
+    final index = before != null
+        ? dropped.indexOf(before)
+        : after != null
+        ? dropped.indexOf(after) + 1
+        : dropped.length;
+    dropped.insert(index, todo);
+
+    // カテゴリの中を落としたとおりの順番で持ち、表示するときに時刻順に並べ直す。
+    todo.categoryId = categoryId;
+    checklist.todos
+      ..removeWhere((other) => other.categoryId == categoryId)
+      ..addAll(dropped);
+    _changed();
+
+    final shown = checklist.sortedTodos
+        .where((other) => other.categoryId == categoryId)
+        .toList();
+    return listEquals(shown, dropped);
   }
 
   void renameTodo(TodoItem todo, String name) {
@@ -330,6 +373,10 @@ class AppStore extends ChangeNotifier {
   }
 
   void restoreTodo(Checklist checklist, TodoItem todo, int index) {
+    // 戻すまでの間にカテゴリが削除されていたら、「未分類」に入れる。
+    if (!categories.any((category) => category.id == todo.categoryId)) {
+      todo.categoryId = defaultCategoryId;
+    }
     _insertInto(checklist.todos, todo, index);
     _changed();
   }
@@ -413,7 +460,10 @@ class AppStore extends ChangeNotifier {
         if (canDeleteCategory(category)) category.id,
     };
     final allItems = <CategorizedItem>[
-      for (final checklist in checklists) ...checklist.items,
+      for (final checklist in checklists) ...[
+        ...checklist.items,
+        ...checklist.todos,
+      ],
       for (final template in templates) ...template.items,
       for (final review in reviews) ...[...review.unused, ...review.missing],
     ];

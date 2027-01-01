@@ -1,21 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../models/item_category.dart';
 import '../models/todo_item.dart';
+import '../theme/app_design.dart';
 
 /// [TodoDialog] で入力した内容。
 typedef TodoDialogResult = ({
   String name,
   int? startMinute,
+  int? endMinute,
   int? durationMinutes,
+  String categoryId,
 });
 
-/// TODO の内容、時刻、目安時間を入力するダイアログ。追加と編集の両方で使う。
+/// TODO の内容、カテゴリ、時刻、目安時間を入力するダイアログ。追加と編集の両方で使う。
 class TodoDialog extends StatefulWidget {
-  const TodoDialog({super.key, this.initial});
+  const TodoDialog({
+    super.key,
+    this.initial,
+    required this.categories,
+    required this.initialCategoryId,
+  });
 
   /// 編集する TODO。追加のときは null。
   final TodoItem? initial;
+
+  final List<ItemCategory> categories;
+  final String initialCategoryId;
 
   @override
   State<TodoDialog> createState() => _TodoDialogState();
@@ -32,6 +44,8 @@ class _TodoDialogState extends State<TodoDialog> {
     text: widget.initial?.durationMinutes?.toString(),
   );
   late int? _startMinute = widget.initial?.startMinute;
+  late int? _endMinute = widget.initial?.endMinute;
+  late String _categoryId = widget.initialCategoryId;
   String? _nameError;
 
   /// 入力した目安時間。空欄と 0 は「なし」として扱う。
@@ -47,13 +61,12 @@ class _TodoDialogState extends State<TodoDialog> {
     super.dispose();
   }
 
-  Future<void> _pickTime() async {
-    final current = _startMinute;
+  /// 時刻を選ぶ画面を出す。[current] がなければ [fallback] から選び始める。
+  Future<int?> _pickTime(int? current, {required int fallback}) async {
+    final initial = current ?? fallback;
     final picked = await showTimePicker(
       context: context,
-      initialTime: current == null
-          ? const TimeOfDay(hour: 9, minute: 0)
-          : TimeOfDay(hour: current ~/ 60, minute: current % 60),
+      initialTime: TimeOfDay(hour: initial ~/ 60, minute: initial % 60),
       helpText: '時刻を選ぶ',
       cancelText: 'キャンセル',
       confirmText: '決定',
@@ -66,8 +79,24 @@ class _TodoDialogState extends State<TodoDialog> {
         child: child!,
       ),
     );
+    return picked == null ? null : picked.hour * 60 + picked.minute;
+  }
+
+  Future<void> _pickStart() async {
+    final picked = await _pickTime(_startMinute, fallback: 9 * 60);
     if (picked == null || !mounted) return;
-    setState(() => _startMinute = picked.hour * 60 + picked.minute);
+    setState(() => _startMinute = picked);
+  }
+
+  Future<void> _pickEnd() async {
+    // 終了は、開始が決まっていればその1時間後から選び始める。
+    final start = _startMinute;
+    final picked = await _pickTime(
+      _endMinute,
+      fallback: start == null ? 9 * 60 : (start + 60) % (24 * 60),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _endMinute = picked);
   }
 
   void _submit() {
@@ -79,14 +108,57 @@ class _TodoDialogState extends State<TodoDialog> {
     Navigator.of(context).pop((
       name: name,
       startMinute: _startMinute,
+      endMinute: _endMinute,
       durationMinutes: _durationMinutes,
+      categoryId: _categoryId,
     ));
+  }
+
+  /// 開始か終了の1行。時刻を選ぶボタンと、選んだ時刻をなしにするボタンを並べる。
+  Widget _buildTimeRow({
+    required String label,
+    required int? minute,
+    required VoidCallback onPick,
+    required VoidCallback onClear,
+  }) {
+    return Row(
+      children: [
+        SizedBox(width: 36, child: Text(label)),
+        // 幅は固定にする。Web 版では、フォントの読み込み前に測った幅だと文字が切れるため。
+        SizedBox(
+          width: 112,
+          child: OutlinedButton.icon(
+            key: ValueKey('todo-time-$label'),
+            onPressed: onPick,
+            icon: const Icon(Icons.schedule, size: 18),
+            label: Text(minute == null ? '選ぶ' : formatMinute(minute)),
+          ),
+        ),
+        if (minute != null)
+          IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: '$labelをなしにする',
+            visualDensity: VisualDensity.compact,
+            onPressed: onClear,
+          ),
+      ],
+    );
+  }
+
+  /// 開始と終了の両方を選んだときに出す、長さの説明。
+  String? get _spanText {
+    final start = _startMinute;
+    final end = _endMinute;
+    final minutes = minutesBetween(start, end);
+    if (minutes == null) return null;
+    final nextDay = end! < start! ? '（終了は次の日）' : '';
+    return '開始から終了まで ${formatDuration(minutes)}$nextDay';
   }
 
   @override
   Widget build(BuildContext context) {
     final isNew = widget.initial == null;
-    final startMinute = _startMinute;
+    final spanText = _spanText;
     final labelStyle = Theme.of(context).textTheme.labelLarge;
     return AlertDialog(
       title: Text(isNew ? 'TODOを追加' : 'TODOを編集'),
@@ -108,31 +180,46 @@ class _TodoDialogState extends State<TodoDialog> {
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
-            Text('時刻（なくてもよい）', style: labelStyle),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                // 幅は固定にする。Web 版では、フォントの読み込み前に測った幅だと文字が切れるため。
-                SizedBox(
-                  width: 140,
-                  child: OutlinedButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(Icons.schedule, size: 18),
-                    label: Text(
-                      startMinute == null
-                          ? '選ぶ'
-                          : formatStartMinute(startMinute),
-                    ),
-                  ),
-                ),
-                if (startMinute != null)
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: '時刻をなしにする',
-                    onPressed: () => setState(() => _startMinute = null),
+            Text('カテゴリ', style: labelStyle),
+            // 時刻まで1画面に収まるよう、ボタンを並べずに一覧から選ぶ形にする。
+            DropdownButton<String>(
+              key: const ValueKey('todo-category'),
+              value: _categoryId,
+              isExpanded: true,
+              dropdownColor: AppDesign.of(context).card,
+              items: [
+                for (final category in widget.categories)
+                  DropdownMenuItem(
+                    value: category.id,
+                    child: Text(category.name, overflow: TextOverflow.ellipsis),
                   ),
               ],
+              onChanged: (id) => setState(() => _categoryId = id!),
             ),
+            const SizedBox(height: 16),
+            Text('時刻（片方だけでも、なくてもよい）', style: labelStyle),
+            const SizedBox(height: 4),
+            _buildTimeRow(
+              label: '開始',
+              minute: _startMinute,
+              onPick: _pickStart,
+              onClear: () => setState(() => _startMinute = null),
+            ),
+            const SizedBox(height: 4),
+            _buildTimeRow(
+              label: '終了',
+              minute: _endMinute,
+              onPick: _pickEnd,
+              onClear: () => setState(() => _endMinute = null),
+            ),
+            if (spanText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  spanText,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             const SizedBox(height: 16),
             Text('目安時間（なくてもよい）', style: labelStyle),
             const SizedBox(height: 4),
