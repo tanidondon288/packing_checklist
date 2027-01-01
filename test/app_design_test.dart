@@ -58,7 +58,7 @@ void main() {
     expect(AppDesignId.fromName('dark'), AppDesignId.dark);
   });
 
-  test('デザインは系統ごとにまとまって並び、どの系統にも2つ以上ある', () {
+  test('デザインは系統ごとにまとまって並び、どの系統にも4つ以上ある', () {
     final groups = AppDesignId.values.map((id) => id.group).toList();
     final order = [
       for (var i = 0; i < groups.length; i++)
@@ -66,7 +66,7 @@ void main() {
     ];
     expect(order, AppDesignGroup.values);
     for (final group in AppDesignGroup.values) {
-      expect(groups.where((g) => g == group).length, greaterThan(1));
+      expect(groups.where((g) => g == group).length, greaterThanOrEqualTo(4));
     }
   });
 
