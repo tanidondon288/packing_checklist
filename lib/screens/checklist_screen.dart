@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_version.dart';
 import '../data/app_store.dart';
+import '../data/packing_suggestions.dart';
 import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
@@ -14,11 +15,13 @@ import '../widgets/name_dialog.dart';
 import '../widgets/new_list_dialog.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
+import '../widgets/suggestion_banner.dart';
 import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
 import 'design_screen.dart';
 import 'review_edit_screen.dart';
 import 'reviews_screen.dart';
+import 'suggestions_screen.dart';
 import 'templates_screen.dart';
 import 'todo_list_view.dart';
 
@@ -332,6 +335,35 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         ),
       ),
     );
+  }
+
+  /// 振り返りからの提案を選ぶ画面を開く。
+  void _openSuggestions() {
+    final checklist = _store.currentChecklist;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            SuggestionsScreen(store: _store, checklist: checklist),
+      ),
+    );
+  }
+
+  /// 表示中のチェックリストでは、提案のお知らせを出さないようにする。
+  void _dismissSuggestions() {
+    final checklist = _store.currentChecklist;
+    _store.setSuggestionsDone(checklist, true);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('このリストでは、提案を出しません'),
+          persist: false,
+          action: SnackBarAction(
+            label: '元に戻す',
+            onPressed: () => _store.setSuggestionsDone(checklist, false),
+          ),
+        ),
+      );
   }
 
   // ---------- チェックリストの管理（メニュー） ----------
@@ -710,6 +742,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     }
 
     final visibleItems = _visibleItems(items);
+    final suggestions = _isSelecting
+        ? PackingSuggestions.none
+        : _store.suggestionsOf(_store.currentChecklist);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,6 +771,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             ],
           ),
         ),
+        if (!suggestions.isEmpty)
+          SuggestionBanner(
+            suggestions: suggestions,
+            onOpen: _openSuggestions,
+            onDismiss: _dismissSuggestions,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           // 押すたびに「すべて」と「未チェック」を切り替える。ボタンには今の表示を出す。

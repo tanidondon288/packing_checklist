@@ -13,6 +13,7 @@ import '../models/packing_template.dart';
 import '../models/todo_item.dart';
 import '../models/trip_review.dart';
 import 'app_storage.dart';
+import 'packing_suggestions.dart';
 import 'reorder.dart';
 
 /// アプリのデータを持ち、変更と保存を受け持つ。
@@ -671,6 +672,65 @@ class AppStore extends ChangeNotifier {
       }
     }
     _changed();
+  }
+
+  // ---------- 振り返りからの提案 ----------
+
+  /// [checklist] に出す提案。
+  ///
+  /// 旅行の準備中のリストにだけ出すため、テンプレートの持ち物があり、
+  /// まだ振り返っていないリストに限る。反映したか見送ったあとも出さない。
+  PackingSuggestions suggestionsOf(Checklist checklist) {
+    if (checklist.suggestionsDone ||
+        !checklist.items.any((item) => item.fromTemplate) ||
+        reviewOf(checklist) != null) {
+      return PackingSuggestions.none;
+    }
+    return suggestionsFor(checklist.items, reviews);
+  }
+
+  /// 提案のお知らせを出すかどうかを変える。
+  void setSuggestionsDone(Checklist checklist, bool value) {
+    checklist.suggestionsDone = value;
+    _changed();
+  }
+
+  /// 選んだ提案を [checklist] に反映する。テンプレートは変えない。
+  ///
+  /// 元に戻す処理を返す。反映したあとに変えたほかの持ち物は、元に戻してもそのまま残る。
+  VoidCallback applySuggestions(
+    Checklist checklist, {
+    required Iterable<PackingSuggestion> remove,
+    required Iterable<PackingSuggestion> add,
+  }) {
+    final items = checklist.items;
+    final removedNames = remove.map((suggestion) => suggestion.name).toSet();
+    final removed = items.indexed
+        .where((entry) => removedNames.contains(entry.$2.name))
+        .toList();
+    final added = [
+      for (final suggestion in add)
+        PackingItem(name: suggestion.name, categoryId: suggestion.categoryId),
+    ];
+    items
+      ..removeWhere((item) => removedNames.contains(item.name))
+      ..addAll(added);
+    checklist.suggestionsDone = true;
+    _changed();
+
+    return () {
+      items.removeWhere(added.contains);
+      // 戻すまでの間にカテゴリが削除されていたら、「未分類」に入れる。
+      final categoryIds = categories.map((category) => category.id).toSet();
+      for (final (index, item) in removed) {
+        if (!categoryIds.contains(item.categoryId)) {
+          item.categoryId = defaultCategoryId;
+        }
+        _insertInto(items, item, index);
+      }
+      checklist.suggestionsDone = false;
+      _changed();
+    };
   }
 
   // ---------- 共通の処理 ----------
