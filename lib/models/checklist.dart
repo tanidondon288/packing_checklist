@@ -21,6 +21,7 @@ class Checklist with TodoHolder {
     required this.name,
     this.kind = ChecklistKind.packing,
     List<PackingItem>? items,
+    this.resetDate,
   }) : id = generateId(),
        items = items ?? [],
        todos = [],
@@ -37,6 +38,7 @@ class Checklist with TodoHolder {
           .map((entry) => PackingItem.fromJson(entry as Map<String, dynamic>))
           .toList(),
       suggestionsDone = json['suggestionsDone'] as bool? ?? false,
+      resetDate = json['resetDate'] as String?,
       templateIds =
           (json['templateIds'] as List<dynamic>?)?.cast<String>().toList() ??
           [];
@@ -53,6 +55,14 @@ class Checklist with TodoHolder {
   /// 振り返りからの提案を、反映したか見送ったら true。もうお知らせを出さない。
   bool suggestionsDone = false;
 
+  /// 最後にチェックを自動で外した日（例：2027-01-02）。
+  ///
+  /// 日付が変わってもチェックをそのままにするリストでは null。
+  String? resetDate;
+
+  /// 日付が変わったら、チェックを自動で外すリストなら true。
+  bool get resetsDaily => resetDate != null;
+
   /// 持ち物を追加するのに使ったテンプレートのID。削除済みのテンプレートも残る。
   ///
   /// この記録がなかった頃のチェックリストでは、使っていても空になる。
@@ -63,9 +73,7 @@ class Checklist with TodoHolder {
   final List<TodoItem> todos;
 
   /// まだ終わっていない TODO の、かかる時間の合計（分）。
-  int get remainingMinutes => todos
-      .where((todo) => !todo.isDone)
-      .fold(0, (sum, todo) => sum + (todo.estimatedMinutes ?? 0));
+  int get remainingMinutes => remainingMinutesOf(todos);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -73,6 +81,7 @@ class Checklist with TodoHolder {
     'kind': kind.name,
     'items': items.map((item) => item.toJson()).toList(),
     if (suggestionsDone) 'suggestionsDone': true,
+    if (resetDate != null) 'resetDate': resetDate,
     if (templateIds.isNotEmpty) 'templateIds': templateIds,
     if (todos.isNotEmpty) 'todos': todos.map((todo) => todo.toJson()).toList(),
   };

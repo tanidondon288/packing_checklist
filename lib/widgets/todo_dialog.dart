@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../models/item_category.dart';
 import '../models/todo_item.dart';
+import '../models/weekdays.dart';
 import '../theme/app_design.dart';
+import 'weekday_picker.dart';
 
 /// [TodoDialog] で入力した内容。
 typedef TodoDialogResult = ({
@@ -11,10 +13,11 @@ typedef TodoDialogResult = ({
   int? startMinute,
   int? endMinute,
   int? durationMinutes,
+  Set<int> weekdays,
   String categoryId,
 });
 
-/// TODO の内容、カテゴリ、時刻、目安時間を入力するダイアログ。追加と編集の両方で使う。
+/// TODO の内容、カテゴリ、曜日、時刻、目安時間を入力するダイアログ。追加と編集の両方で使う。
 class TodoDialog extends StatefulWidget {
   const TodoDialog({
     super.key,
@@ -44,6 +47,7 @@ class _TodoDialogState extends State<TodoDialog> {
   final TextEditingController _minutesController = TextEditingController();
   late int? _startMinute = widget.initial?.startMinute;
   late int? _endMinute = widget.initial?.endMinute;
+  late Set<int> _weekdays = {...?widget.initial?.weekdays};
   late String _categoryId = widget.initialCategoryId;
   String? _nameError;
 
@@ -68,6 +72,7 @@ class _TodoDialogState extends State<TodoDialog> {
   @override
   void initState() {
     super.initState();
+    if (_weekdays.isEmpty) _weekdays = {...everyDay};
     _setDuration(widget.initial?.durationMinutes);
   }
 
@@ -128,6 +133,7 @@ class _TodoDialogState extends State<TodoDialog> {
       startMinute: _startMinute,
       endMinute: _endMinute,
       durationMinutes: _durationMinutes,
+      weekdays: _weekdays,
       categoryId: _categoryId,
     ));
   }
@@ -248,6 +254,13 @@ class _TodoDialogState extends State<TodoDialog> {
                   ),
               ],
               onChanged: (id) => setState(() => _categoryId = id!),
+            ),
+            const SizedBox(height: 16),
+            Text('曜日', style: labelStyle),
+            const SizedBox(height: 4),
+            WeekdayPicker(
+              weekdays: _weekdays,
+              onChanged: (weekdays) => setState(() => _weekdays = weekdays),
             ),
             const SizedBox(height: 16),
             Text('時刻（片方だけでも、なくてもよい）', style: labelStyle),

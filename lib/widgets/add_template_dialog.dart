@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'daily_reset_choice.dart';
+
 /// 「追加する」を押したときの結果。[checklistName] は、名前を変えないとき null。
-typedef AddTemplateResult = ({String? checklistName});
+/// [resetsDaily] は、新しいリストを作るときだけ意味がある。
+typedef AddTemplateResult = ({String? checklistName, bool resetsDaily});
 
 /// テンプレートから追加する持ち物を確認するダイアログ。
 ///
@@ -16,6 +19,7 @@ class AddTemplateDialog extends StatefulWidget {
     this.suggestedName,
     this.confirmLabel = '追加する',
     this.unit = '個',
+    this.asksDailyReset = false,
   });
 
   final String templateName;
@@ -34,6 +38,9 @@ class AddTemplateDialog extends StatefulWidget {
   /// 数の単位。TODO のときは「件」にする。
   final String unit;
 
+  /// 日付が変わったときのチェックの扱いを聞くかどうか。新しいリストを作るときに使う。
+  final bool asksDailyReset;
+
   @override
   State<AddTemplateDialog> createState() => _AddTemplateDialogState();
 }
@@ -43,6 +50,7 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
     text: widget.suggestedName,
   );
   String? _errorText;
+  bool _resetsDaily = false;
 
   bool get _asksName => widget.suggestedName != null;
 
@@ -54,7 +62,7 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
 
   void _submit() {
     if (!_asksName) {
-      Navigator.of(context).pop((checklistName: null));
+      Navigator.of(context).pop((checklistName: null, resetsDaily: false));
       return;
     }
     final name = _nameController.text.trim();
@@ -62,7 +70,7 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
       setState(() => _errorText = '名前を入力してください');
       return;
     }
-    Navigator.of(context).pop((checklistName: name));
+    Navigator.of(context).pop((checklistName: name, resetsDaily: _resetsDaily));
   }
 
   @override
@@ -87,6 +95,13 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
                 ),
               ),
               onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (widget.asksDailyReset) ...[
+            DailyResetChoice(
+              value: _resetsDaily,
+              onChanged: (value) => setState(() => _resetsDaily = value),
             ),
             const SizedBox(height: 20),
           ],

@@ -2,20 +2,29 @@ import 'package:flutter/material.dart';
 
 import '../models/checklist.dart';
 import '../theme/app_design.dart';
+import 'daily_reset_choice.dart';
 
 /// [NewListDialog] で決めた内容。
-typedef NewListResult = ({String name, ChecklistKind kind});
+typedef NewListResult = ({String name, ChecklistKind kind, bool resetsDaily});
 
 /// 新しいリストかテンプレートの、種類（持ち物か TODO）と名前を決めるダイアログ。
 ///
 /// キャンセルしたときは null を返す。
 class NewListDialog extends StatefulWidget {
-  const NewListDialog({super.key, this.title = '新しいリスト', this.label = '名前'});
+  const NewListDialog({
+    super.key,
+    this.title = '新しいリスト',
+    this.label = '名前',
+    this.asksDailyReset = true,
+  });
 
   final String title;
 
   /// 名前の入力欄の説明。
   final String label;
+
+  /// 日付が変わったときのチェックの扱いを聞くかどうか。テンプレートでは聞かない。
+  final bool asksDailyReset;
 
   @override
   State<NewListDialog> createState() => _NewListDialogState();
@@ -24,6 +33,7 @@ class NewListDialog extends StatefulWidget {
 class _NewListDialogState extends State<NewListDialog> {
   final TextEditingController _controller = TextEditingController();
   ChecklistKind _kind = ChecklistKind.packing;
+  bool _resetsDaily = false;
   String? _errorText;
 
   @override
@@ -38,7 +48,9 @@ class _NewListDialogState extends State<NewListDialog> {
       setState(() => _errorText = '名前を入力してください');
       return;
     }
-    Navigator.of(context).pop((name: name, kind: _kind));
+    Navigator.of(
+      context,
+    ).pop((name: name, kind: _kind, resetsDaily: _resetsDaily));
   }
 
   @override
@@ -74,6 +86,13 @@ class _NewListDialogState extends State<NewListDialog> {
               ),
               onSubmitted: (_) => _submit(),
             ),
+            if (widget.asksDailyReset) ...[
+              const SizedBox(height: 16),
+              DailyResetChoice(
+                value: _resetsDaily,
+                onChanged: (value) => setState(() => _resetsDaily = value),
+              ),
+            ],
           ],
         ),
       ),

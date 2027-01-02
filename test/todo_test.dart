@@ -314,7 +314,7 @@ void main() {
       await tapText(tester, '仕事');
       await tapText(tester, '保存');
       expect(find.text('仕事'), findsOneWidget);
-      expect(find.text('0 / 3'), findsOneWidget);
+      expect(find.text('0 / 3 件・残り 約50分'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('朝ごはん')).dy,
         lessThan(tester.getTopLeft(find.text('未分類')).dy),
@@ -436,6 +436,8 @@ void main() {
       expect([textOf('todo-hours'), textOf('todo-minutes')], ['1', '40']);
 
       // 長さのボタンを選ぶと、両方の欄に入る。「なし」で空になる。
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, '1時間30分'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(ChoiceChip, '1時間30分'));
       await tester.pumpAndSettle();
       expect([textOf('todo-hours'), textOf('todo-minutes')], ['1', '30']);
@@ -502,7 +504,7 @@ void main() {
       await tapText(tester, 'すべて');
       expect(find.text('朝ごはん'), findsNothing);
       // 件数は、隠したものも含めて数える。
-      expect(find.text('1 / 4'), findsOneWidget);
+      expect(find.text('1 / 4 件・残り 約50分'), findsOneWidget);
 
       // 「未チェック」の表示中にチェックしたものは、表示を切り替えるまで残す。
       await checkTodo(tester, '電話する');
@@ -633,7 +635,7 @@ void main() {
       expect(template.todos.single.durationMinutes, 5);
       // テンプレートには、完了のチェックを出さない。
       expect(find.byType(Checkbox), findsNothing);
-      expect(find.text('1 件'), findsOneWidget);
+      expect(find.text('1 件・約5分'), findsOneWidget);
 
       await tester.tap(find.byTooltip('内容を編集'));
       await tester.pumpAndSettle();

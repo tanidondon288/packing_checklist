@@ -566,7 +566,7 @@ void main() {
     expect(uncheckAll.enabled, isFalse);
   });
 
-  testWidgets('右上のメニューは、テンプレート・選択・一括解除・振り返りだけ', (tester) async {
+  testWidgets('右上のメニューは、テンプレート・選択・チェック・振り返りだけ', (tester) async {
     await startApp(tester);
     await tester.tap(find.byTooltip('その他の操作'));
     await tester.pumpAndSettle();
@@ -584,6 +584,7 @@ void main() {
       'テンプレートとして保存',
       '選択（削除・カテゴリ変更）',
       'チェックを一括解除',
+      '毎日チェックを自動で外す',
       '旅行を振り返る',
     ]);
   });
