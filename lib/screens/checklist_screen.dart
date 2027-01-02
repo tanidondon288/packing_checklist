@@ -460,109 +460,133 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   }
 
   Widget _buildDrawer() {
-    final current = _store.currentChecklist;
+    final checklists = _store.checklists;
     return Drawer(
       child: SafeArea(
-        child: ListView(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                'チェックリスト',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            for (final checklist in _store.checklists)
-              ListTile(
-                key: ValueKey('checklist-${checklist.id}'),
-                title: checklist.kind == ChecklistKind.todo
-                    ? Row(
-                        children: [
-                          const Icon(
-                            Icons.schedule,
-                            size: 18,
-                            semanticLabel: 'TODO',
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(checklist.name)),
-                        ],
-                      )
-                    : Text(checklist.name),
-                selected: checklist == current,
-                onTap: () => _selectChecklist(checklist),
-                trailing: PopupMenuButton<_MenuAction>(
-                  tooltip: 'チェックリストのメニュー',
-                  onSelected: (action) {
-                    switch (action) {
-                      case _MenuAction.rename:
-                        _renameChecklist(checklist);
-                      case _MenuAction.delete:
-                        _deleteChecklist(checklist);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: _MenuAction.rename,
-                      child: Text('名前を変更'),
-                    ),
-                    PopupMenuItem(
-                      value: _MenuAction.delete,
-                      enabled: _store.canDeleteChecklist,
-                      child: const Text('削除'),
-                    ),
-                  ],
+        child: ReorderableListView.builder(
+          // 並び替えは行の長押しで行う。標準のつまみは出さない。
+          buildDefaultDragHandles: false,
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'チェックリスト',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('新しいリスト'),
-              onTap: _addChecklist,
-            ),
-            ListTile(
-              leading: const Icon(Icons.playlist_add),
-              title: const Text('テンプレから新しいリスト'),
-              onTap: _addChecklistFromTemplate,
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('振り返りの記録'),
-              onTap: () => _openScreen((store) => ReviewsScreen(store: store)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.leaderboard_outlined),
-              title: const Text('忘れやすい物'),
-              onTap: () =>
-                  _openScreen((store) => ForgottenScreen(store: store)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.label_outline),
-              title: const Text('カテゴリの編集'),
-              onTap: () =>
-                  _openScreen((store) => CategoriesScreen(store: store)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.list_alt),
-              title: const Text('テンプレートの編集'),
-              onTap: () =>
-                  _openScreen((store) => TemplatesScreen(store: store)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.palette_outlined),
-              title: const Text('デザインの変更'),
-              onTap: () => _openScreen((store) => DesignScreen(store: store)),
-            ),
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Text(
-                appVersionLabel,
-                key: const ValueKey('app-version'),
-                style: TextStyle(color: AppDesign.of(context).cardSecondary),
+              if (checklists.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(
+                    '長押しすると、並び順を変えられます。',
+                    style: TextStyle(
+                      color: AppDesign.of(context).cardSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          itemCount: checklists.length,
+          itemBuilder: (context, index) => QuickLongPressDragListener(
+            key: ValueKey('checklist-${checklists[index].id}'),
+            index: index,
+            child: _buildChecklistTile(checklists[index]),
+          ),
+          onReorder: _store.reorderChecklists,
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('新しいリスト'),
+                onTap: _addChecklist,
               ),
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.playlist_add),
+                title: const Text('テンプレから新しいリスト'),
+                onTap: _addChecklistFromTemplate,
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('振り返りの記録'),
+                onTap: () =>
+                    _openScreen((store) => ReviewsScreen(store: store)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.leaderboard_outlined),
+                title: const Text('忘れやすい物'),
+                onTap: () =>
+                    _openScreen((store) => ForgottenScreen(store: store)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.label_outline),
+                title: const Text('カテゴリの編集'),
+                onTap: () =>
+                    _openScreen((store) => CategoriesScreen(store: store)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.list_alt),
+                title: const Text('テンプレートの編集'),
+                onTap: () =>
+                    _openScreen((store) => TemplatesScreen(store: store)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: const Text('デザインの変更'),
+                onTap: () => _openScreen((store) => DesignScreen(store: store)),
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Text(
+                  appVersionLabel,
+                  key: const ValueKey('app-version'),
+                  style: TextStyle(color: AppDesign.of(context).cardSecondary),
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// メニューに並べるリスト1件。タップで表示を切り替え、「⋮」で名前の変更と削除をする。
+  Widget _buildChecklistTile(Checklist checklist) {
+    return ListTile(
+      title: checklist.kind == ChecklistKind.todo
+          ? Row(
+              children: [
+                const Icon(Icons.schedule, size: 18, semanticLabel: 'TODO'),
+                const SizedBox(width: 6),
+                Expanded(child: Text(checklist.name)),
+              ],
+            )
+          : Text(checklist.name),
+      selected: checklist == _store.currentChecklist,
+      onTap: () => _selectChecklist(checklist),
+      trailing: PopupMenuButton<_MenuAction>(
+        tooltip: 'チェックリストのメニュー',
+        onSelected: (action) {
+          switch (action) {
+            case _MenuAction.rename:
+              _renameChecklist(checklist);
+            case _MenuAction.delete:
+              _deleteChecklist(checklist);
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(value: _MenuAction.rename, child: Text('名前を変更')),
+          PopupMenuItem(
+            value: _MenuAction.delete,
+            enabled: _store.canDeleteChecklist,
+            child: const Text('削除'),
+          ),
+        ],
       ),
     );
   }
