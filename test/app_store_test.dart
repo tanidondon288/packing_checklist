@@ -357,6 +357,26 @@ void main() {
       expect(store.currentChecklist.name, '冬の旅行');
     });
 
+    test('チェックリストの並び順を変えて保存でき、表示中のリストは変わらない', () async {
+      final store = await loadedStore();
+      final first = store.currentChecklist;
+      final second = store.addChecklist('2番目');
+      final third = store.addChecklist('3番目');
+      store.reorderChecklists(2, 0);
+      expect(store.checklists, [third, first, second]);
+      expect(store.currentChecklist, third);
+
+      await pumpEventQueue();
+      final reloaded = AppStore();
+      await reloaded.load();
+      expect(reloaded.checklists.map((c) => c.id), [
+        third.id,
+        first.id,
+        second.id,
+      ]);
+      expect(reloaded.currentChecklist.id, third.id);
+    });
+
     test('テンプレートから作ったチェックリストは、保存後も持ち物が残る', () async {
       final store = await loadedStore();
       final original = store.currentChecklist;

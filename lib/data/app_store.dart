@@ -143,6 +143,11 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
+  void reorderChecklists(int oldIndex, int newIndex) {
+    reorderSubset(checklists, checklists, oldIndex, newIndex);
+    _changed();
+  }
+
   /// チェックリストが2つ以上あるときだけ削除できる。
   bool get canDeleteChecklist => checklists.length > 1;
 

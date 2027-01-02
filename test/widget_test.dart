@@ -937,6 +937,49 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('リストを長押しで並び替えられ、表示中のリストは変わらない', (tester) async {
+      await startApp(tester);
+      for (final name in ['沖縄旅行', '北海道旅行']) {
+        await openFromDrawer(tester, '新しいリスト');
+        await enterName(tester, name, '作成');
+      }
+      await openDrawer(tester);
+      // 一番下の「北海道旅行」を、一番上へ動かす。メニューは開いたまま。
+      final list = find.byType(Drawer);
+      Finder inDrawer(String text) =>
+          find.descendant(of: list, matching: find.text(text));
+      double top(String text) => tester.getTopLeft(inDrawer(text)).dy;
+      final gesture = await tester.startGesture(
+        tester.getCenter(inDrawer('北海道旅行')),
+      );
+      await tester.pump(longPressDragDelay + const Duration(milliseconds: 50));
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -13));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(top('北海道旅行'), lessThan(top('持ち物リスト')));
+      expect(top('持ち物リスト'), lessThan(top('沖縄旅行')));
+      expect(
+        tester
+            .widget<ListTile>(
+              find.ancestor(
+                of: inDrawer('北海道旅行'),
+                matching: find.byType(ListTile),
+              ),
+            )
+            .selected,
+        isTrue,
+      );
+
+      // 短いタップでは、今までどおり表示を切り替える。
+      await tester.tap(inDrawer('沖縄旅行'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.text('沖縄旅行'), findsOneWidget);
+    });
+
     testWidgets('メニューの下にバージョンを表示する', (tester) async {
       await startApp(tester);
       await openDrawer(tester);
