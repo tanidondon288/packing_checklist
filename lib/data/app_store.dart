@@ -41,6 +41,11 @@ class AppStore extends ChangeNotifier {
   List<ItemCategory> get categories => _data.categories;
   List<Checklist> get checklists => _data.checklists;
   List<PackingTemplate> get templates => _data.templates;
+
+  /// 種類が [kind] のテンプレート。
+  List<PackingTemplate> templatesOf(ChecklistKind kind) =>
+      templates.where((template) => template.kind == kind).toList();
+
   List<TripReview> get reviews => _data.reviews;
   Checklist get currentChecklist => _data.currentChecklist;
 
@@ -126,9 +131,10 @@ class AppStore extends ChangeNotifier {
     return checklist;
   }
 
-  /// [template] の持ち物が入ったチェックリストを作り、表示を切り替える。
+  /// [template] の中身が入った、同じ種類のリストを作り、表示を切り替える。
   Checklist addChecklistFromTemplate(String name, PackingTemplate template) {
-    final checklist = Checklist(name: name);
+    final checklist = Checklist(name: name, kind: template.kind);
+    checklist.todos.addAll(template.todos.map((todo) => todo.copy()));
     checklist.items.addAll(template.items.map(_itemFromTemplate));
     checklist.templateIds.add(template.id);
     checklists.add(checklist);
@@ -293,14 +299,14 @@ class AppStore extends ChangeNotifier {
   // ---------- TODO ----------
 
   void addTodo(
-    Checklist checklist, {
+    TodoHolder holder, {
     required String name,
     int? startMinute,
     int? endMinute,
     int? durationMinutes,
     String? categoryId,
   }) {
-    checklist.todos.add(
+    holder.todos.add(
       TodoItem(
         name: name,
         startMinute: startMinute,
@@ -336,13 +342,13 @@ class AppStore extends ChangeNotifier {
   /// 時刻のないものどうしの中だけ。時刻順のために、落とした位置と違う所に
   /// 並んだときは false を返す。
   bool moveTodo(
-    Checklist checklist,
+    TodoHolder holder,
     TodoItem todo,
     String categoryId, {
     TodoItem? after,
     TodoItem? before,
   }) {
-    final dropped = checklist.sortedTodos
+    final dropped = holder.sortedTodos
         .where((other) => other.categoryId == categoryId && other != todo)
         .toList();
     final index = before != null
@@ -354,12 +360,12 @@ class AppStore extends ChangeNotifier {
 
     // カテゴリの中を落としたとおりの順番で持ち、表示するときに時刻順に並べ直す。
     todo.categoryId = categoryId;
-    checklist.todos
+    holder.todos
       ..removeWhere((other) => other.categoryId == categoryId)
       ..addAll(dropped);
     _changed();
 
-    final shown = checklist.sortedTodos
+    final shown = holder.sortedTodos
         .where((other) => other.categoryId == categoryId)
         .toList();
     return listEquals(shown, dropped);
@@ -376,18 +382,56 @@ class AppStore extends ChangeNotifier {
   }
 
   /// TODO を削除し、元に戻すときのために削除前の位置を返す。
-  int deleteTodo(Checklist checklist, TodoItem todo) {
-    final index = _removeFrom(checklist.todos, todo);
+  int deleteTodo(TodoHolder holder, TodoItem todo) {
+    final index = _removeFrom(holder.todos, todo);
     _changed();
     return index;
   }
 
-  void restoreTodo(Checklist checklist, TodoItem todo, int index) {
+  void restoreTodo(TodoHolder holder, TodoItem todo, int index) {
     // 戻すまでの間にカテゴリが削除されていたら、「未分類」に入れる。
     if (!categories.any((category) => category.id == todo.categoryId)) {
       todo.categoryId = defaultCategoryId;
     }
-    _insertInto(checklist.todos, todo, index);
+    _insertInto(holder.todos, todo, index);
+    _changed();
+  }
+
+  /// 選んだ TODO をまとめて削除する。
+  void deleteTodos(TodoHolder holder, Iterable<TodoItem> todos) {
+    final targets = todos.toSet();
+    holder.todos.removeWhere(targets.contains);
+    _changed();
+  }
+
+  /// 選んだ TODO のカテゴリをまとめて変える。
+  void changeTodosCategory(
+    TodoHolder holder,
+    Iterable<TodoItem> todos,
+    String categoryId,
+  ) {
+    _moveAllToCategory(holder.todos, todos, categoryId);
+    _changed();
+  }
+
+  /// テンプレートの TODO のうち、名前と時刻が同じものがまだ [checklist] にないもの。
+  ///
+  /// 「薬を飲む」を朝と夜に入れるように、時刻が違えば別の TODO とみなす。
+  List<TodoItem> newTodosFromTemplate(
+    Checklist checklist,
+    PackingTemplate template,
+  ) {
+    (String, int?, int?) keyOf(TodoItem todo) =>
+        (todo.name, todo.startMinute, todo.endMinute);
+    final existing = checklist.todos.map(keyOf).toSet();
+    return template.sortedTodos
+        .where((todo) => !existing.contains(keyOf(todo)))
+        .toList();
+  }
+
+  /// テンプレートの TODO [todos] を、[checklist] に写す。
+  void addTemplateTodos(Checklist checklist, Iterable<TodoItem> todos) {
+    checklist.todos.addAll(todos.map((todo) => todo.copy()).toList());
     _changed();
   }
 
@@ -474,7 +518,10 @@ class AppStore extends ChangeNotifier {
         ...checklist.items,
         ...checklist.todos,
       ],
-      for (final template in templates) ...template.items,
+      for (final template in templates) ...[
+        ...template.items,
+        ...template.todos,
+      ],
       for (final review in reviews) ...[
         ...review.unused,
         ...review.missing,
@@ -497,22 +544,27 @@ class AppStore extends ChangeNotifier {
 
   // ---------- テンプレート ----------
 
-  PackingTemplate addTemplate(String name) {
-    final template = PackingTemplate(name: name);
+  PackingTemplate addTemplate(
+    String name, {
+    ChecklistKind kind = ChecklistKind.packing,
+  }) {
+    final template = PackingTemplate(name: name, kind: kind);
     templates.add(template);
     _changed();
     return template;
   }
 
-  /// 表示中のチェックリストの持ち物（名前とカテゴリ）から、テンプレートを作る。
+  /// 表示中のチェックリストの中身から、同じ種類のテンプレートを作る。
   /// チェックの状態は写さない。
   PackingTemplate addTemplateFromChecklist(String name) {
     final template = PackingTemplate(
       name: name,
+      kind: currentChecklist.kind,
       items: [
         for (final item in currentChecklist.items)
           TemplateItem(name: item.name, categoryId: item.categoryId),
       ],
+      todos: [for (final todo in currentChecklist.todos) todo.copy()],
     );
     templates.add(template);
     _changed();

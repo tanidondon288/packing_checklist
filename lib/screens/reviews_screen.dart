@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
+import '../models/checklist.dart';
 import '../models/trip_review.dart';
 import '../theme/app_design.dart';
 import '../widgets/grouped_item_list.dart';
@@ -116,7 +117,7 @@ class ReviewsScreen extends StatelessWidget {
           PopupMenuItem(
             value: _ReviewAction.reflect,
             enabled:
-                store.templates.isNotEmpty &&
+                store.templatesOf(ChecklistKind.packing).isNotEmpty &&
                 (review.unused.isNotEmpty || review.missing.isNotEmpty),
             child: const Text('テンプレートに反映'),
           ),

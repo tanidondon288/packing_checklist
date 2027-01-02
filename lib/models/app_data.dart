@@ -206,7 +206,10 @@ class AppData {
       }
     }
     for (final template in templates) {
-      for (final item in template.items) {
+      for (final CategorizedItem item in [
+        ...template.items,
+        ...template.todos,
+      ]) {
         if (!categoryIds.contains(item.categoryId)) {
           item.categoryId = fallbackId;
         }

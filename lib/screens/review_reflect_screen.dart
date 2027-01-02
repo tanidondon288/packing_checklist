@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
+import '../models/checklist.dart';
 import '../models/packing_template.dart';
 import '../models/trip_review.dart';
 import '../theme/app_design.dart';
@@ -94,7 +95,9 @@ class _ReviewReflectScreenState extends State<ReviewReflectScreen> {
                   underline: const SizedBox.shrink(),
                   dropdownColor: design.card,
                   items: [
-                    for (final template in _store.templates)
+                    for (final template in _store.templatesOf(
+                      ChecklistKind.packing,
+                    ))
                       DropdownMenuItem(
                         value: template,
                         child: Text(

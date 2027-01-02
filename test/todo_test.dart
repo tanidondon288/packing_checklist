@@ -8,6 +8,7 @@ import 'package:packing_checklist/models/app_design_id.dart';
 import 'package:packing_checklist/models/checklist.dart';
 import 'package:packing_checklist/models/todo_item.dart';
 import 'package:packing_checklist/screens/checklist_screen.dart';
+import 'package:packing_checklist/screens/templates_screen.dart';
 import 'package:packing_checklist/theme/app_theme.dart';
 
 Future<AppStore> todoStore() async {
@@ -116,6 +117,42 @@ void main() {
       final old = Checklist.fromJson({'id': '1', 'name': '旅行', 'items': []});
       expect(old.kind, ChecklistKind.packing);
       expect(old.todos, isEmpty);
+    });
+  });
+
+  group('TODOのテンプレート', () {
+    test('保存しても残り、リストを作っても、テンプレートの中身とは別に扱う', () async {
+      final store = await todoStore();
+      store.setTodoDone(store.currentChecklist.todos.first, true);
+      final template = store.addTemplateFromChecklist('朝の準備');
+      expect(template.items, isEmpty);
+      await pumpEventQueue();
+
+      final reloaded = AppStore();
+      await reloaded.load();
+      final saved = reloaded.templates.last;
+      expect(saved.kind, ChecklistKind.todo);
+      expect(saved.lengthLabel, '4 件');
+      expect(
+        reloaded.templatesOf(ChecklistKind.packing),
+        isNot(contains(saved)),
+      );
+
+      final list = reloaded.addChecklistFromTemplate('次の朝', saved);
+      expect(list.kind, ChecklistKind.todo);
+      expect(list.todos.map((t) => t.name), saved.todos.map((t) => t.name));
+      expect(list.todos.any((t) => t.isDone), isFalse);
+      reloaded.renameTodo(list.todos.first, '変えた名前');
+      expect(saved.todos.first.name, '電話する');
+    });
+
+    test('カテゴリを削除すると、テンプレートのTODOは未分類になる', () async {
+      final store = await todoStore();
+      final category = store.addCategory('出発前');
+      final template = store.addTemplate('朝', kind: ChecklistKind.todo);
+      store.addTodo(template, name: '鍵', categoryId: category.id);
+      store.deleteCategories([category]);
+      expect(template.todos.single.categoryId, store.defaultCategoryId);
     });
   });
 
@@ -438,6 +475,174 @@ void main() {
       await dragTo('電話する', '朝ごはん', -20);
       expect(names(), ['朝ごはん', '戸締まり', '家を出る', '電話する']);
       expect(find.textContaining('時刻の順に並べました'), findsOneWidget);
+    });
+
+    Future<void> tapMenu(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('その他の操作'));
+      await tester.pumpAndSettle();
+      await tapText(tester, label);
+    }
+
+    Future<void> checkTodo(WidgetTester tester, String name) async {
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(name),
+            matching: find.byType(ListTile),
+          ),
+          matching: find.byType(Checkbox),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('「すべて」と「未チェック」を切り替えられる', (tester) async {
+      await openTodos(tester);
+      await checkTodo(tester, '朝ごはん');
+      await tapText(tester, 'すべて');
+      expect(find.text('朝ごはん'), findsNothing);
+      // 件数は、隠したものも含めて数える。
+      expect(find.text('1 / 4'), findsOneWidget);
+
+      // 「未チェック」の表示中にチェックしたものは、表示を切り替えるまで残す。
+      await checkTodo(tester, '電話する');
+      expect(find.text('電話する'), findsOneWidget);
+      await tapText(tester, '未チェック');
+      expect(find.text('朝ごはん'), findsOneWidget);
+      await tapText(tester, 'すべて');
+      expect(find.text('電話する'), findsNothing);
+
+      await checkTodo(tester, '家を出る');
+      await checkTodo(tester, '戸締まり');
+      await tapText(tester, '未チェック');
+      await tapText(tester, 'すべて');
+      expect(find.text('未チェックのものはありません'), findsOneWidget);
+    });
+
+    testWidgets('右上のメニューに「旅行を振り返る」は出さない', (tester) async {
+      await openTodos(tester);
+      await tester.tap(find.byTooltip('その他の操作'));
+      await tester.pumpAndSettle();
+      for (final label in [
+        'テンプレートから追加',
+        'テンプレートとして保存',
+        '選択（削除・カテゴリ変更）',
+        'チェックを一括解除',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('旅行を振り返る'), findsNothing);
+    });
+
+    testWidgets('選択して、まとめてカテゴリ変更と削除ができる', (tester) async {
+      final store = await openTodos(tester);
+      await tapMenu(tester, '選択（削除・カテゴリ変更）');
+      await tapText(tester, '電話する');
+      await tapText(tester, '朝ごはん');
+      expect(find.text('2 件選択'), findsOneWidget);
+      await tapText(tester, 'カテゴリを変更');
+      await tester.ensureVisible(find.text('仕事').last);
+      await tester.pumpAndSettle();
+      await tapText(tester, '仕事');
+      final work = store.categories.firstWhere((c) => c.name == '仕事');
+      expect(named(store, '電話する').categoryId, work.id);
+      expect(named(store, '朝ごはん').categoryId, work.id);
+      expect(find.byTooltip('その他の操作'), findsOneWidget);
+
+      await tapMenu(tester, '選択（削除・カテゴリ変更）');
+      await tapText(tester, '家を出る');
+      await tapText(tester, '削除');
+      await tapText(tester, '削除する');
+      expect(store.currentChecklist.todos, hasLength(3));
+      expect(find.text('家を出る'), findsNothing);
+    });
+
+    testWidgets('選択を終えたあと、すぐに左のメニューを開ける', (tester) async {
+      await openTodos(tester);
+      await tapMenu(tester, '選択（削除・カテゴリ変更）');
+      await tester.tap(find.byTooltip('選択を終了'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+    });
+
+    testWidgets('テンプレートとして保存し、別のリストに追加できる', (tester) async {
+      final store = await openTodos(tester);
+      await checkTodo(tester, '朝ごはん');
+      await tapMenu(tester, 'テンプレートとして保存');
+      await tester.enterText(find.byType(TextField), '朝の準備');
+      await tapText(tester, '保存');
+      expect(find.text('テンプレート「朝の準備」を作りました（4 件）'), findsOneWidget);
+
+      store.addChecklist('帰りの朝', kind: ChecklistKind.todo);
+      store.addTodo(store.currentChecklist, name: '電話する');
+      // 同じ名前でも、時刻が違えば追加する。
+      store.addTodo(store.currentChecklist, name: '朝ごはん', startMinute: 480);
+      await tester.pumpAndSettle();
+      await tapMenu(tester, 'テンプレートから追加');
+      // 持ち物のテンプレートは選ばせない（TODO は1つだけなので、すぐ確認に進む）。
+      expect(
+        find.textContaining('次の 3 件を追加します。\n（すでにある 1 件は追加しません）'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('7:00 朝ごはん、8:30 家を出る'), findsOneWidget);
+      await tapText(tester, '追加する');
+      final todos = store.currentChecklist.sortedTodos;
+      expect(todos.map((t) => (t.name, t.startMinute, t.isDone)), [
+        ('朝ごはん', 420, false),
+        ('朝ごはん', 480, false),
+        ('家を出る', 510, false),
+        ('戸締まり', 510, false),
+        ('電話する', null, false),
+      ]);
+      expect(todos.first.durationMinutes, 30);
+
+      await tapMenu(tester, 'テンプレートから追加');
+      expect(find.text('「朝の準備」のTODOはすべて追加済みです'), findsOneWidget);
+    });
+
+    testWidgets('TODOのテンプレートがなければ、作り方を知らせる', (tester) async {
+      await openTodos(tester);
+      await tapMenu(tester, 'テンプレートから追加');
+      expect(find.textContaining('TODOのテンプレートがありません'), findsOneWidget);
+    });
+
+    testWidgets('テンプレートの編集で、TODOのテンプレートを作って直せる', (tester) async {
+      final store = await todoStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appThemeOf(store.designId),
+          home: TemplatesScreen(store: store),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('テンプレートを作成'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'TODO');
+      await tester.enterText(find.byType(TextField), '朝の準備');
+      await tapText(tester, '作成');
+      expect(find.textContaining('このテンプレートにはTODOがありません'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('TODOを追加'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('todo-name')), '水を飲む');
+      await enterDuration(tester, hours: '', minutes: '5');
+      await tapText(tester, '追加');
+      final template = store.templates.last;
+      expect(template.todos.single.durationMinutes, 5);
+      // テンプレートには、完了のチェックを出さない。
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('1 件'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('内容を編集'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('todo-name')), '白湯を飲む');
+      await tapText(tester, '保存');
+      expect(template.todos.single.name, '白湯を飲む');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('TODO 1 件'), findsOneWidget);
     });
 
     testWidgets('左スワイプで編集と削除ができ、削除は元に戻せる', (tester) async {
