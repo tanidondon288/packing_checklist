@@ -203,6 +203,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> enterDuration(
+      WidgetTester tester, {
+      required String hours,
+      required String minutes,
+    }) async {
+      await tester.ensureVisible(find.byKey(const ValueKey('todo-hours')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('todo-hours')), hours);
+      await tester.enterText(
+        find.byKey(const ValueKey('todo-minutes')),
+        minutes,
+      );
+      await tester.pumpAndSettle();
+    }
+
     Future<AppStore> openTodos(WidgetTester tester) async {
       final store = await todoStore();
       await tester.pumpWidget(
@@ -302,14 +317,96 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('開始をなしにする'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('todo-duration')));
-      await tester.enterText(
-        find.byKey(const ValueKey('todo-duration')),
-        '150',
-      );
+      await enterDuration(tester, hours: '2', minutes: '30');
       await tapText(tester, '保存');
       expect(named(store, '朝ごはん').startMinute, isNull);
       expect(find.text('2時間30分'), findsOneWidget);
+    });
+
+    testWidgets('時刻も目安時間もなく、名前が長くても、右側のタップで編集画面を開ける', (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = await openTodos(tester);
+      const longName = 'とても長い名前のやることを入れても、右側にはいつも編集画面を開ける場所を残しておく';
+      store
+        ..addTodo(store.currentChecklist, name: '傘')
+        ..addTodo(store.currentChecklist, name: longName);
+      await tester.pumpAndSettle();
+
+      for (final name in ['傘', longName]) {
+        final row = tester.getRect(
+          find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+        );
+        // 行の上の端、中央、下の端の、どこを押しても開く。時刻の場所（左）も同じ。
+        for (final position in [
+          row.topRight + const Offset(-24, 4),
+          row.centerRight + const Offset(-24, 0),
+          row.bottomRight + const Offset(-24, -4),
+          row.centerLeft + const Offset(80, 0),
+          // 短い名前では、名前のすぐ右の余白でも開く。
+          if (name == '傘')
+            tester.getTopRight(find.text(name)) + const Offset(50, 10),
+        ]) {
+          await tester.tapAt(position);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('TODOを編集'),
+            findsOneWidget,
+            reason: '$name $position',
+          );
+          await tapText(tester, 'キャンセル');
+        }
+        // 名前のタップは、今までどおり名前の編集になる。
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        expect(find.text('TODOを編集'), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('目安時間を、時間と分で入力できる', (tester) async {
+      final store = await openTodos(tester);
+      String textOf(String key) =>
+          tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+      int? minutesOfCall() => named(store, '電話する').durationMinutes;
+      Future<void> open() async {
+        final row = find.ancestor(
+          of: find.text('電話する'),
+          matching: find.byType(ListTile),
+        );
+        await tester.tap(
+          find.descendant(of: row, matching: find.byTooltip('内容を編集')),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // 時間だけでも入れられる。
+      await open();
+      await enterDuration(tester, hours: '3', minutes: '');
+      await tapText(tester, '保存');
+      expect(minutesOfCall(), 180);
+
+      // 分だけで60以上を入れると、次に開いたときは時間と分に分かれる。
+      await open();
+      expect([textOf('todo-hours'), textOf('todo-minutes')], ['3', '']);
+      await enterDuration(tester, hours: '', minutes: '100');
+      await tapText(tester, '保存');
+      expect(minutesOfCall(), 100);
+      await open();
+      expect([textOf('todo-hours'), textOf('todo-minutes')], ['1', '40']);
+
+      // 長さのボタンを選ぶと、両方の欄に入る。「なし」で空になる。
+      await tester.tap(find.widgetWithText(ChoiceChip, '1時間30分'));
+      await tester.pumpAndSettle();
+      expect([textOf('todo-hours'), textOf('todo-minutes')], ['1', '30']);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'なし').last);
+      await tester.pumpAndSettle();
+      expect([textOf('todo-hours'), textOf('todo-minutes')], ['', '']);
+      await tapText(tester, '保存');
+      expect(minutesOfCall(), isNull);
     });
 
     testWidgets('長押しで順番を変え、時刻順に戻ったときは知らせる', (tester) async {

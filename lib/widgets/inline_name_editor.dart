@@ -12,6 +12,7 @@ class InlineNameEditor extends StatefulWidget {
     required this.onChanged,
     this.style,
     this.hintText = '持ち物の名前',
+    this.fillsWidth = true,
   });
 
   final String name;
@@ -22,6 +23,11 @@ class InlineNameEditor extends StatefulWidget {
 
   /// 入力欄が空のときに薄く表示する説明。
   final String hintText;
+
+  /// 名前の右の余白も、タップで編集を始める場所にするかどうか。
+  ///
+  /// false にすると文字の所だけになり、余白のタップは行のほうで使える。
+  final bool fillsWidth;
 
   @override
   State<InlineNameEditor> createState() => _InlineNameEditorState();
@@ -102,12 +108,22 @@ class _InlineNameEditorState extends State<InlineNameEditor> {
   @override
   Widget build(BuildContext context) {
     if (!_isEditing) {
-      return GestureDetector(
+      final name = GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _startEditing,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(widget.name, style: widget.style),
+        ),
+      );
+      if (widget.fillsWidth) return name;
+      return Align(
+        alignment: Alignment.centerLeft,
+        heightFactor: 1,
+        // 1文字の名前でも、指で押せる幅にする。
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48),
+          child: name,
         ),
       );
     }
