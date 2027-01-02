@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/todo_item.dart';
+import '../models/weekdays.dart';
 import '../theme/app_design.dart';
 import 'grouped_item_list.dart';
 import 'inline_name_editor.dart';
@@ -21,6 +22,9 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
 
   /// 完了のチェックを変えたときの処理。null ならチェックボックスを出さない（テンプレート）。
   void Function(TodoItem todo, bool isDone)? get onDoneChanged => null;
+
+  /// 追加か編集を終えたときに呼ぶ。
+  void onTodoSaved(TodoItem todo) {}
 
   /// 選択モード中なら true。
   bool isSelecting = false;
@@ -46,8 +50,10 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
       startMinute: result.startMinute,
       endMinute: result.endMinute,
       durationMinutes: result.durationMinutes,
+      weekdays: result.weekdays,
       categoryId: result.categoryId,
     );
+    if (mounted) onTodoSaved(holder.todos.last);
   }
 
   Future<void> editTodo(TodoItem todo) async {
@@ -67,8 +73,10 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
       startMinute: result.startMinute,
       endMinute: result.endMinute,
       durationMinutes: result.durationMinutes,
+      weekdays: result.weekdays,
       categoryId: result.categoryId,
     );
+    if (mounted) onTodoSaved(todo);
   }
 
   /// 確認せずに削除し、しばらくの間「元に戻す」で戻せるようにする。
@@ -193,18 +201,19 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
   // ---------- 表示 ----------
 
   /// [visible] をカテゴリごとに並べた一覧。見出しの右には [headerTrailing] を出す。
+  ///
+  /// 見出しの件数は [counted] から数える。「未チェック」の表示で隠した TODO も含める。
   Widget buildTodoList(
     List<TodoItem> visible, {
+    required List<TodoItem> counted,
     required String Function(Iterable<TodoItem> inCategory) headerTrailing,
   }) => GroupedItemList<TodoItem>(
     categories: store.categories,
     defaultCategoryId: store.defaultCategoryId,
     items: visible,
     reorderable: !isSelecting,
-    // 見出しの件数は、隠した TODO も含めて数える。
-    headerTrailing: (category) => headerTrailing(
-      holder.todos.where((todo) => todo.categoryId == category.id),
-    ),
+    headerTrailing: (category) =>
+        headerTrailing(counted.where((todo) => todo.categoryId == category.id)),
     onMove: moveTodo,
     itemBuilder: buildTodoTile,
     swipeActions: todoSwipeActions,
@@ -229,7 +238,9 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
     final design = AppDesign.of(context);
     final selected = _selectedIds.contains(todo.id);
     final onDoneChanged = this.onDoneChanged;
-    final nameStyle = todo.isDone
+    // 完了のチェックを出さない表示では、終わった見た目にもしない。
+    final showsDone = onDoneChanged != null && todo.isDone;
+    final nameStyle = showsDone
         ? TextStyle(
             decoration: TextDecoration.lineThrough,
             color: design.cardSecondary,
@@ -238,7 +249,7 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
     final start = todo.startMinute;
     final end = todo.endMinute;
     final duration = todo.estimatedMinutes;
-    final timeColor = todo.isDone ? design.cardSecondary : design.cardInk;
+    final timeColor = showsDone ? design.cardSecondary : design.cardInk;
 
     // 開始は大きく、終了はその下に「〜9:00」と小さく出す。
     final time = TextSpan(
@@ -286,15 +297,25 @@ mixin TodoEditing<W extends StatefulWidget> on State<W> {
         children: [
           SizedBox(width: 58, child: Text.rich(time)),
           Expanded(
-            child: isSelecting
-                ? Text(todo.name, style: nameStyle)
-                : InlineNameEditor(
-                    name: todo.name,
-                    hintText: 'やること',
-                    fillsWidth: false,
-                    style: nameStyle,
-                    onChanged: (name) => store.renameTodo(todo, name),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                isSelecting
+                    ? Text(todo.name, style: nameStyle)
+                    : InlineNameEditor(
+                        name: todo.name,
+                        hintText: 'やること',
+                        fillsWidth: false,
+                        style: nameStyle,
+                        onChanged: (name) => store.renameTodo(todo, name),
+                      ),
+                if (holder.usesWeekdays)
+                  Text(
+                    weekdaysLabel(todo.weekdays),
+                    style: TextStyle(fontSize: 12, color: design.cardSecondary),
                   ),
+              ],
+            ),
           ),
         ],
       ),

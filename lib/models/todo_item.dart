@@ -1,10 +1,14 @@
 import 'categorized_item.dart';
 import 'id.dart';
+import 'weekdays.dart';
 
 /// TODO を持つもの。TODO のリストと、TODO のテンプレート。
 mixin TodoHolder {
   /// TODO。追加した順に並ぶ。
   List<TodoItem> get todos;
+
+  /// 曜日を決めた TODO が1つでもあれば true。曜日ごとの表示を出すかどうかに使う。
+  bool get usesWeekdays => todos.any((todo) => !todo.isEveryDay);
 
   /// TODO を時刻順に並べたもの。時刻のないものは最後に並べる。
   ///
@@ -30,8 +34,10 @@ class TodoItem implements CategorizedItem {
     this.startMinute,
     this.endMinute,
     this.durationMinutes,
+    Set<int>? weekdays,
     this.isDone = false,
-  }) : id = generateId();
+  }) : weekdays = weekdays ?? {...everyDay},
+       id = generateId();
 
   TodoItem.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
@@ -39,9 +45,19 @@ class TodoItem implements CategorizedItem {
       startMinute = json['startMinute'] as int?,
       endMinute = json['endMinute'] as int?,
       durationMinutes = json['durationMinutes'] as int?,
+      weekdays = _parseWeekdays(json['weekdays']),
       // この項目がない古い保存データでは、AppData が「未分類」に入れる。
       categoryId = json['categoryId'] as String? ?? '',
       isDone = json['isDone'] as bool;
+
+  /// この項目がない古い保存データと、使える曜日が1つもないときは「毎日」にする。
+  static Set<int> _parseWeekdays(dynamic json) {
+    final days = {
+      for (final day in (json as List<dynamic>?) ?? const [])
+        if (everyDay.contains(day)) day as int,
+    };
+    return days.isEmpty ? {...everyDay} : days;
+  }
 
   @override
   final String id;
@@ -61,6 +77,11 @@ class TodoItem implements CategorizedItem {
   /// 目安時間（分）。決めていなければ null。
   int? durationMinutes;
 
+  /// する曜日。番号は [DateTime.weekday] と同じで、月曜が1、日曜が7。空にはしない。
+  Set<int> weekdays;
+
+  bool get isEveryDay => weekdays.length == everyDay.length;
+
   /// 並べる順番を決める時刻。開始がなければ終了を使い、どちらもなければ null。
   int? get sortMinute => startMinute ?? endMinute;
 
@@ -77,6 +98,7 @@ class TodoItem implements CategorizedItem {
     startMinute: startMinute,
     endMinute: endMinute,
     durationMinutes: durationMinutes,
+    weekdays: {...weekdays},
   );
 
   Map<String, dynamic> toJson() => {
@@ -85,9 +107,32 @@ class TodoItem implements CategorizedItem {
     if (startMinute != null) 'startMinute': startMinute,
     if (endMinute != null) 'endMinute': endMinute,
     if (durationMinutes != null) 'durationMinutes': durationMinutes,
+    if (!isEveryDay) 'weekdays': weekdays.toList()..sort(),
     'categoryId': categoryId,
     'isDone': isDone,
   };
+}
+
+/// まだ終わっていない TODO の、かかる時間の合計（分）。
+int remainingMinutesOf(Iterable<TodoItem> todos) =>
+    totalMinutesOf(todos.where((todo) => !todo.isDone));
+
+/// 終わったものも含めた、TODO のかかる時間の合計（分）。
+int totalMinutesOf(Iterable<TodoItem> todos) =>
+    todos.fold(0, (sum, todo) => sum + (todo.estimatedMinutes ?? 0));
+
+/// カテゴリの見出しに出す、終わった数と残りの時間（例：1 / 3 件・残り 約40分）。
+String todoProgressLabel(Iterable<TodoItem> todos) {
+  final done = todos.where((todo) => todo.isDone).length;
+  final remaining = remainingMinutesOf(todos);
+  return '$done / ${todos.length} 件'
+      '${remaining > 0 ? '・残り 約${formatDuration(remaining)}' : ''}';
+}
+
+/// チェックを付けない表示で出す、件数と合計の時間（例：3 件・約1時間10分）。
+String todoTotalLabel(Iterable<TodoItem> todos) {
+  final total = totalMinutesOf(todos);
+  return '${todos.length} 件${total > 0 ? '・約${formatDuration(total)}' : ''}';
 }
 
 /// [start] から [end] までの長さ（分）。[end] が前の時刻なら、次の日とみなす。

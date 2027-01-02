@@ -12,6 +12,7 @@ import '../models/packing_item.dart';
 import '../models/packing_template.dart';
 import '../models/todo_item.dart';
 import '../models/trip_review.dart';
+import '../models/weekdays.dart';
 import 'app_storage.dart';
 import 'forgotten_ranking.dart';
 import 'packing_suggestions.dart';
@@ -73,7 +74,72 @@ class AppStore extends ChangeNotifier {
     }
     if (_isDisposed) return;
     _isLoading = false;
-    notifyListeners();
+    _seenDate = _today;
+    if (_resetOutdatedChecks()) {
+      _changed();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  // ---------- 日付 ----------
+
+  /// 最後に確かめた日付。
+  String? _seenDate;
+
+  /// 今日の日付（例：2027-01-02）。文字のまま比べて、前か後かが分かる形にする。
+  String get _today {
+    final now = _clock();
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    return '${now.year}-${twoDigits(now.month)}-${twoDigits(now.day)}';
+  }
+
+  /// 今日の曜日。月曜が1、日曜が7。
+  int get todayWeekday => _clock().weekday;
+
+  /// 日付が変わっていたら、チェックを自動で外すリストのチェックを外し、画面に知らせる。
+  ///
+  /// アプリを開いたままでも日付が変わるので、画面に戻ったときと、一定の時間ごとに呼ぶ。
+  void checkDate() {
+    if (_isLoading || _seenDate == _today) return;
+    _seenDate = _today;
+    if (_resetOutdatedChecks()) {
+      _changed();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// 前の日のチェックを外す。変えたリストがあれば true を返す。
+  bool _resetOutdatedChecks() {
+    final today = _today;
+    var changed = false;
+    for (final checklist in checklists) {
+      final last = checklist.resetDate;
+      if (last == null || last == today) continue;
+      checklist.resetDate = today;
+      changed = true;
+      // 時差のある所へ行って日付が戻ったときは、まだ同じ日とみなして外さない。
+      if (today.compareTo(last) > 0) _clearChecks(checklist);
+    }
+    return changed;
+  }
+
+  void _clearChecks(Checklist checklist) {
+    for (final item in checklist.items) {
+      item.isChecked = false;
+    }
+    for (final todo in checklist.todos) {
+      todo.isDone = false;
+    }
+  }
+
+  /// 日付が変わったときに、[checklist] のチェックを自動で外すかどうかを変える。
+  ///
+  /// 変えた日のチェックは外さない。次に日付が変わったときから働く。
+  void setResetsDaily(Checklist checklist, bool value) {
+    checklist.resetDate = value ? _today : null;
+    _changed();
   }
 
   @override
@@ -123,8 +189,13 @@ class AppStore extends ChangeNotifier {
   Checklist addChecklist(
     String name, {
     ChecklistKind kind = ChecklistKind.packing,
+    bool resetsDaily = false,
   }) {
-    final checklist = Checklist(name: name, kind: kind);
+    final checklist = Checklist(
+      name: name,
+      kind: kind,
+      resetDate: resetsDaily ? _today : null,
+    );
     checklists.add(checklist);
     _data.currentChecklistId = checklist.id;
     _changed();
@@ -132,8 +203,16 @@ class AppStore extends ChangeNotifier {
   }
 
   /// [template] の中身が入った、同じ種類のリストを作り、表示を切り替える。
-  Checklist addChecklistFromTemplate(String name, PackingTemplate template) {
-    final checklist = Checklist(name: name, kind: template.kind);
+  Checklist addChecklistFromTemplate(
+    String name,
+    PackingTemplate template, {
+    bool resetsDaily = false,
+  }) {
+    final checklist = Checklist(
+      name: name,
+      kind: template.kind,
+      resetDate: resetsDaily ? _today : null,
+    );
     checklist.todos.addAll(template.todos.map((todo) => todo.copy()));
     checklist.items.addAll(template.items.map(_itemFromTemplate));
     checklist.templateIds.add(template.id);
@@ -304,6 +383,7 @@ class AppStore extends ChangeNotifier {
     int? startMinute,
     int? endMinute,
     int? durationMinutes,
+    Set<int>? weekdays,
     String? categoryId,
   }) {
     holder.todos.add(
@@ -312,6 +392,7 @@ class AppStore extends ChangeNotifier {
         startMinute: startMinute,
         endMinute: endMinute,
         durationMinutes: durationMinutes,
+        weekdays: weekdays,
         categoryId: categoryId ?? defaultCategoryId,
       ),
     );
@@ -325,6 +406,7 @@ class AppStore extends ChangeNotifier {
     required int? startMinute,
     required int? endMinute,
     required int? durationMinutes,
+    required Set<int> weekdays,
     required String categoryId,
   }) {
     todo
@@ -332,6 +414,7 @@ class AppStore extends ChangeNotifier {
       ..startMinute = startMinute
       ..endMinute = endMinute
       ..durationMinutes = durationMinutes
+      ..weekdays = weekdays
       ..categoryId = categoryId;
     _changed();
   }
@@ -414,15 +497,19 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  /// テンプレートの TODO のうち、名前と時刻が同じものがまだ [checklist] にないもの。
+  /// テンプレートの TODO のうち、名前と時刻と曜日が同じものがまだ [checklist] にないもの。
   ///
   /// 「薬を飲む」を朝と夜に入れるように、時刻が違えば別の TODO とみなす。
   List<TodoItem> newTodosFromTemplate(
     Checklist checklist,
     PackingTemplate template,
   ) {
-    (String, int?, int?) keyOf(TodoItem todo) =>
-        (todo.name, todo.startMinute, todo.endMinute);
+    (String, int?, int?, String) keyOf(TodoItem todo) => (
+      todo.name,
+      todo.startMinute,
+      todo.endMinute,
+      weekdaysLabel(todo.weekdays),
+    );
     final existing = checklist.todos.map(keyOf).toSet();
     return template.sortedTodos
         .where((todo) => !existing.contains(keyOf(todo)))

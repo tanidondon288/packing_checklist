@@ -58,8 +58,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   Future<void> _addTemplate() async {
     final result = await showDialog<NewListResult>(
       context: context,
-      builder: (context) =>
-          const NewListDialog(title: '新しいテンプレート', label: 'テンプレート名'),
+      builder: (context) => const NewListDialog(
+        title: '新しいテンプレート',
+        label: 'テンプレート名',
+        asksDailyReset: false,
+      ),
     );
     if (result == null || !mounted) return;
 

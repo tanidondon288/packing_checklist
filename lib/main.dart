@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'data/app_store.dart';
@@ -16,17 +18,35 @@ class PackingChecklistApp extends StatefulWidget {
   State<PackingChecklistApp> createState() => _PackingChecklistAppState();
 }
 
-class _PackingChecklistAppState extends State<PackingChecklistApp> {
+class _PackingChecklistAppState extends State<PackingChecklistApp>
+    with WidgetsBindingObserver {
   final AppStore _store = AppStore();
+
+  /// アプリを開いたまま日付が変わったことに気付くための、1分ごとの確認。
+  late final Timer _dateTimer;
 
   @override
   void initState() {
     super.initState();
     _store.load();
+    WidgetsBinding.instance.addObserver(this);
+    _dateTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _store.checkDate(),
+    );
+  }
+
+  /// ほかのアプリやタブから戻ったとき、日付が変わっていないかをすぐに確かめる。
+  /// 裏にある間は、タイマーが止まることがあるため。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _store.checkDate();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _dateTimer.cancel();
     _store.dispose();
     super.dispose();
   }

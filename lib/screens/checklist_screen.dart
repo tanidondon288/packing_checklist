@@ -47,6 +47,7 @@ enum _ScreenAction {
   saveAsTemplate,
   select,
   uncheckAll,
+  resetsDaily,
   review,
 }
 
@@ -236,6 +237,14 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (!confirmed) return;
 
     _store.uncheckAll();
+  }
+
+  /// 日付が変わったときに、チェックを自動で外すかどうかを切り替える。
+  void _toggleResetsDaily() {
+    final checklist = _store.currentChecklist;
+    final value = !checklist.resetsDaily;
+    _store.setResetsDaily(checklist, value);
+    _showMessage(value ? '日付が変わったら、チェックを自動で外します' : '日付が変わっても、チェックをそのままにします');
   }
 
   // ---------- テンプレートから追加 ----------
@@ -446,7 +455,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (result == null) return;
 
     _checkedWhileFiltered.clear();
-    _store.addChecklist(result.name, kind: result.kind);
+    _store.addChecklist(
+      result.name,
+      kind: result.kind,
+      resetsDaily: result.resetsDaily,
+    );
   }
 
   /// テンプレートを選び、その中身が入った新しいリストを作る。
@@ -466,13 +479,18 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         skippedCount: 0,
         suggestedName: _store.datedNameOf(template),
         confirmLabel: '作成',
+        asksDailyReset: true,
       ),
     );
     final name = result?.checklistName;
-    if (name == null) return;
+    if (result == null || name == null) return;
 
     _checkedWhileFiltered.clear();
-    _store.addChecklistFromTemplate(name, template);
+    _store.addChecklistFromTemplate(
+      name,
+      template,
+      resetsDaily: result.resetsDaily,
+    );
   }
 
   Future<void> _renameChecklist(Checklist checklist) async {
@@ -661,6 +679,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             drawer: _buildDrawer(),
             onAddFromTemplate: _addTodosFromTemplate,
             onSaveAsTemplate: _saveAsTemplate,
+            onToggleResetsDaily: _toggleResetsDaily,
           );
         }
         final items = isLoading
@@ -690,6 +709,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                         _startSelecting();
                       case _ScreenAction.uncheckAll:
                         _uncheckAll(checkedCount);
+                      case _ScreenAction.resetsDaily:
+                        _toggleResetsDaily();
                       case _ScreenAction.review:
                         _openReview();
                     }
@@ -713,6 +734,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
                       value: _ScreenAction.uncheckAll,
                       enabled: checkedCount > 0,
                       child: const Text('チェックを一括解除'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: _ScreenAction.resetsDaily,
+                      checked: _store.currentChecklist.resetsDaily,
+                      child: const Text('毎日チェックを自動で外す'),
                     ),
                     PopupMenuItem(
                       value: _ScreenAction.review,

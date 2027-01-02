@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../models/packing_template.dart';
+import '../models/todo_item.dart';
 import '../theme/app_design.dart';
 import '../widgets/name_dialog.dart';
 import '../widgets/todo_editing.dart';
@@ -110,7 +111,8 @@ class _TodoTemplateEditScreenState extends State<TodoTemplateEditScreen>
                     )
                   : buildTodoList(
                       todos,
-                      headerTrailing: (inCategory) => '${inCategory.length} 件',
+                      counted: todos,
+                      headerTrailing: todoTotalLabel,
                     ),
             ),
           ),
