@@ -34,30 +34,48 @@ class TodoDialog extends StatefulWidget {
 }
 
 class _TodoDialogState extends State<TodoDialog> {
-  /// ボタンで選べる目安時間（分）。ほかの長さは、分の数を入力する。
+  /// ボタンで選べる目安時間（分）。ほかの長さは、時間と分の数を入力する。
   static const List<int> _durations = [5, 10, 15, 30, 60, 90, 120];
 
   late final TextEditingController _nameController = TextEditingController(
     text: widget.initial?.name,
   );
-  late final TextEditingController _durationController = TextEditingController(
-    text: widget.initial?.durationMinutes?.toString(),
-  );
+  final TextEditingController _hoursController = TextEditingController();
+  final TextEditingController _minutesController = TextEditingController();
   late int? _startMinute = widget.initial?.startMinute;
   late int? _endMinute = widget.initial?.endMinute;
   late String _categoryId = widget.initialCategoryId;
   String? _nameError;
 
-  /// 入力した目安時間。空欄と 0 は「なし」として扱う。
+  /// 入力した目安時間（分）。空欄と 0 は「なし」として扱う。
+  ///
+  /// 「90分」のように、分だけで60以上を入れてもよい。
   int? get _durationMinutes {
-    final minutes = int.tryParse(_durationController.text);
-    return minutes == 0 ? null : minutes;
+    final hours = int.tryParse(_hoursController.text) ?? 0;
+    final minutes = int.tryParse(_minutesController.text) ?? 0;
+    final total = hours * 60 + minutes;
+    return total == 0 ? null : total;
+  }
+
+  /// 目安時間の入力欄を、[total] 分を時間と分に分けた数にする。null なら空にする。
+  void _setDuration(int? total) {
+    final hours = (total ?? 0) ~/ 60;
+    final minutes = (total ?? 0) % 60;
+    _hoursController.text = hours == 0 ? '' : '$hours';
+    _minutesController.text = minutes == 0 ? '' : '$minutes';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _setDuration(widget.initial?.durationMinutes);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _durationController.dispose();
+    _hoursController.dispose();
+    _minutesController.dispose();
     super.dispose();
   }
 
@@ -141,6 +159,41 @@ class _TodoDialogState extends State<TodoDialog> {
             visualDensity: VisualDensity.compact,
             onPressed: onClear,
           ),
+      ],
+    );
+  }
+
+  /// 目安時間の数字を入れる欄と、その単位。
+  Widget _buildNumberField({
+    required String key,
+    required TextEditingController controller,
+    required String unit,
+    required int maxLength,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 48,
+          child: Semantics(
+            label: '目安時間（$unit）',
+            child: TextField(
+              key: ValueKey(key),
+              controller: controller,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(maxLength),
+              ],
+              decoration: const InputDecoration(hintText: '0'),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _submit(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(unit),
       ],
     );
   }
@@ -230,35 +283,42 @@ class _TodoDialogState extends State<TodoDialog> {
                   label: const Text('なし'),
                   showCheckmark: false,
                   selected: _durationMinutes == null,
-                  onSelected: (_) => setState(_durationController.clear),
+                  onSelected: (_) => setState(() => _setDuration(null)),
                 ),
                 for (final minutes in _durations)
                   ChoiceChip(
                     label: Text(formatDuration(minutes)),
                     showCheckmark: false,
                     selected: _durationMinutes == minutes,
-                    onSelected: (_) =>
-                        setState(() => _durationController.text = '$minutes'),
+                    onSelected: (_) => setState(() => _setDuration(minutes)),
                   ),
               ],
             ),
-            SizedBox(
-              width: 140,
-              child: TextField(
-                key: const ValueKey('todo-duration'),
-                controller: _durationController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(3),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'ほかの長さ',
-                  suffixText: '分',
+            // 画面が狭いときは折り返す。
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('ほかの長さ'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildNumberField(
+                      key: 'todo-hours',
+                      controller: _hoursController,
+                      unit: '時間',
+                      maxLength: 2,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildNumberField(
+                      key: 'todo-minutes',
+                      controller: _minutesController,
+                      unit: '分',
+                      maxLength: 3,
+                    ),
+                  ],
                 ),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _submit(),
-              ),
+              ],
             ),
           ],
         ),

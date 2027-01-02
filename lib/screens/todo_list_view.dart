@@ -12,7 +12,7 @@ import '../widgets/todo_dialog.dart';
 
 /// TODO のリスト [checklist] を表示する画面。カテゴリごとに分け、その中を時刻順に並べる。
 ///
-/// チェックボックスで完了、名前のタップで名前の編集、時刻か目安時間のタップで
+/// チェックボックスで完了、名前のタップで名前の編集、それ以外の場所のタップで
 /// すべての内容の編集ができる。長押しで順番を変えられる。左スワイプでは「編集」と「削除」を出す。
 class TodoListView extends StatelessWidget {
   const TodoListView({
@@ -227,15 +227,6 @@ class TodoListView extends StatelessWidget {
     final duration = todo.estimatedMinutes;
     final timeColor = todo.isDone ? design.cardSecondary : design.cardInk;
 
-    /// タップすると編集のダイアログを開く文字（時刻と目安時間）。
-    Widget editable(InlineSpan text) => InkWell(
-      onTap: () => _edit(context, todo),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Text.rich(text),
-      ),
-    );
-
     // 開始は大きく、終了はその下に「〜9:00」と小さく出す。
     final time = TextSpan(
       children: [
@@ -257,8 +248,10 @@ class TodoListView extends StatelessWidget {
       ],
     );
 
+    // 名前のタップは名前の変更。行のそれ以外の場所と「＞」は編集のダイアログを開く。
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 4, right: 16),
+      contentPadding: const EdgeInsets.only(left: 4),
+      onTap: () => _edit(context, todo),
       horizontalTitleGap: 8,
       leading: Checkbox(
         value: todo.isDone,
@@ -266,14 +259,12 @@ class TodoListView extends StatelessWidget {
       ),
       title: Row(
         children: [
-          SizedBox(
-            width: 58,
-            child: start == null && end == null ? null : editable(time),
-          ),
+          SizedBox(width: 58, child: Text.rich(time)),
           Expanded(
             child: InlineNameEditor(
               name: todo.name,
               hintText: 'やること',
+              fillsWidth: false,
               style: todo.isDone
                   ? TextStyle(
                       decoration: TextDecoration.lineThrough,
@@ -285,14 +276,22 @@ class TodoListView extends StatelessWidget {
           ),
         ],
       ),
-      trailing: duration == null
-          ? null
-          : editable(
-              TextSpan(
-                text: formatDuration(duration),
-                style: TextStyle(fontSize: 13, color: design.cardSecondary),
-              ),
+      // 名前の長さや目安時間の有無に関係なく、右端に押せる場所をいつも残す。
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (duration != null)
+            Text(
+              formatDuration(duration),
+              style: TextStyle(fontSize: 13, color: design.cardSecondary),
             ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right),
+            tooltip: '内容を編集',
+            onPressed: () => _edit(context, todo),
+          ),
+        ],
+      ),
     );
   }
 }
