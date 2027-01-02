@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
+import '../models/checklist.dart';
 import '../models/packing_template.dart';
 import '../theme/app_design.dart';
 import '../widgets/grouped_item_list.dart';
 import '../widgets/inline_name_editor.dart';
 import '../widgets/name_dialog.dart';
+import '../widgets/new_list_dialog.dart';
 import '../widgets/selection_mode.dart';
 import 'template_edit_screen.dart';
 import 'template_review_screen.dart';
+import 'todo_template_edit_screen.dart';
 
 /// テンプレートの一覧画面。
 ///
@@ -36,8 +39,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   void _openTemplate(PackingTemplate template) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) =>
-            TemplateEditScreen(store: _store, template: template),
+        builder: (context) => template.kind == ChecklistKind.todo
+            ? TodoTemplateEditScreen(store: _store, template: template)
+            : TemplateEditScreen(store: _store, template: template),
       ),
     );
   }
@@ -52,17 +56,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   Future<void> _addTemplate() async {
-    final name = await showDialog<String>(
+    final result = await showDialog<NewListResult>(
       context: context,
-      builder: (context) => const NameDialog(
-        title: '新しいテンプレート',
-        confirmLabel: '作成',
-        label: 'テンプレート名',
-      ),
+      builder: (context) =>
+          const NewListDialog(title: '新しいテンプレート', label: 'テンプレート名'),
     );
-    if (name == null || !mounted) return;
+    if (result == null || !mounted) return;
 
-    final template = _store.addTemplate(name);
+    final template = _store.addTemplate(result.name, kind: result.kind);
     _openTemplate(template);
   }
 
@@ -100,8 +101,8 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       context,
       title: 'テンプレートの削除',
       message:
-          '選んだ ${selected.length} 個のテンプレートを、中の持ち物ごと削除します。'
-          '元に戻せません。チェックリストに追加済みの持ち物は消えません。よろしいですか？',
+          '選んだ ${selected.length} 個のテンプレートを、中身ごと削除します。'
+          '元に戻せません。リストに追加済みのものは消えません。よろしいですか？',
       confirmLabel: '削除する',
     );
     if (!confirmed) return;
@@ -224,7 +225,11 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
   }
 
   Widget _buildTile(PackingTemplate template) {
-    final subtitle = Text('${template.items.length} 個');
+    final subtitle = Text(
+      template.kind == ChecklistKind.todo
+          ? 'TODO ${template.lengthLabel}'
+          : template.lengthLabel,
+    );
 
     if (_isSelecting) {
       final selected = _selectedIds.contains(template.id);

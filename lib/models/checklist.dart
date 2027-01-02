@@ -16,7 +16,7 @@ enum ChecklistKind {
 }
 
 /// 名前の付いたチェックリスト1つ（例：北海道旅行）。
-class Checklist {
+class Checklist with TodoHolder {
   Checklist({
     required this.name,
     this.kind = ChecklistKind.packing,
@@ -59,22 +59,8 @@ class Checklist {
   final List<String> templateIds;
 
   /// TODO。追加した順に並ぶ。持ち物のリストでは空のまま使わない。
+  @override
   final List<TodoItem> todos;
-
-  /// TODO を時刻順に並べたもの。時刻のないものは最後に並べる。
-  ///
-  /// 同じ時刻のものと、時刻のないものは、追加した順にする。
-  List<TodoItem> get sortedTodos {
-    const last = 24 * 60;
-    final sorted = todos.indexed.toList()
-      ..sort((a, b) {
-        final byTime = (a.$2.sortMinute ?? last).compareTo(
-          b.$2.sortMinute ?? last,
-        );
-        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
-      });
-    return [for (final (_, todo) in sorted) todo];
-  }
 
   /// まだ終わっていない TODO の、かかる時間の合計（分）。
   int get remainingMinutes => todos

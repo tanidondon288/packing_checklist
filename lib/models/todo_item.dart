@@ -1,6 +1,27 @@
 import 'categorized_item.dart';
 import 'id.dart';
 
+/// TODO を持つもの。TODO のリストと、TODO のテンプレート。
+mixin TodoHolder {
+  /// TODO。追加した順に並ぶ。
+  List<TodoItem> get todos;
+
+  /// TODO を時刻順に並べたもの。時刻のないものは最後に並べる。
+  ///
+  /// 同じ時刻のものと、時刻のないものは、[todos] の順にする。
+  List<TodoItem> get sortedTodos {
+    const last = 24 * 60;
+    final sorted = todos.indexed.toList()
+      ..sort((a, b) {
+        final byTime = (a.$2.sortMinute ?? last).compareTo(
+          b.$2.sortMinute ?? last,
+        );
+        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, todo) in sorted) todo];
+  }
+}
+
 /// TODO 1件。開始時刻、終了時刻、目安時間は、どれもなくてもよい。
 class TodoItem implements CategorizedItem {
   TodoItem({
@@ -48,6 +69,15 @@ class TodoItem implements CategorizedItem {
       durationMinutes ?? minutesBetween(startMinute, endMinute);
 
   bool isDone;
+
+  /// 同じ内容の、まだ終わっていない TODO を新しく作る。リストとテンプレートの間で写すのに使う。
+  TodoItem copy() => TodoItem(
+    name: name,
+    categoryId: categoryId,
+    startMinute: startMinute,
+    endMinute: endMinute,
+    durationMinutes: durationMinutes,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,

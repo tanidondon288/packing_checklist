@@ -6,6 +6,7 @@ import '../data/packing_suggestions.dart';
 import '../models/checklist.dart';
 import '../models/packing_item.dart';
 import '../models/packing_template.dart';
+import '../models/todo_item.dart';
 import '../theme/app_design.dart';
 import '../widgets/add_template_dialog.dart';
 import '../widgets/grouped_item_list.dart';
@@ -16,6 +17,7 @@ import '../widgets/new_list_dialog.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/selection_mode.dart';
 import '../widgets/suggestion_banner.dart';
+import '../widgets/view_filter_button.dart';
 import '../widgets/swipe_action_row.dart';
 import 'categories_screen.dart';
 import 'design_screen.dart';
@@ -240,11 +242,19 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   /// 使うテンプレートを選ぶ。1つしかなければ、それをそのまま使う。
   ///
+  /// [kind] を渡すと、その種類のテンプレートだけから選ぶ。
   /// 使えるテンプレートがないときや、選んだものが空のときは、メッセージを出して null を返す。
-  Future<PackingTemplate?> _chooseTemplate() async {
-    final templates = _store.templates;
+  Future<PackingTemplate?> _chooseTemplate({ChecklistKind? kind}) async {
+    final templates = kind == null
+        ? _store.templates
+        : _store.templatesOf(kind);
     if (templates.isEmpty) {
-      _showMessage('テンプレートがありません。メニューの「テンプレートの編集」から作成できます。');
+      _showMessage(
+        kind == ChecklistKind.todo
+            ? 'TODOのテンプレートがありません。右上の「⋮」→「テンプレートとして保存」か、'
+                  'メニューの「テンプレートの編集」で作成できます。'
+            : 'テンプレートがありません。メニューの「テンプレートの編集」から作成できます。',
+      );
       return null;
     }
 
@@ -253,8 +263,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         : await _showTemplatePicker(templates);
     if (template == null || !mounted) return null;
 
-    if (template.items.isEmpty) {
-      _showMessage('「${template.name}」には持ち物がありません');
+    if (template.length == 0) {
+      final contents = template.kind == ChecklistKind.todo ? 'TODO' : '持ち物';
+      _showMessage('「${template.name}」には$contentsがありません');
       return null;
     }
     return template;
@@ -273,7 +284,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
               onPressed: () => Navigator.of(context).pop(template),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('${template.name}（${template.items.length} 個）'),
+                child: Text(
+                  '${template.name}（'
+                  '${template.kind == ChecklistKind.todo ? 'TODO ' : ''}'
+                  '${template.lengthLabel}）',
+                ),
               ),
             ),
         ],
@@ -281,8 +296,45 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
   }
 
+  /// 確認のダイアログに出す TODO の名前。時刻があれば前に付ける。
+  String _todoLabel(TodoItem todo) {
+    final start = todo.startMinute;
+    final end = todo.endMinute;
+    return [
+      if (start != null || end != null)
+        '${start == null ? '' : formatMinute(start)}'
+            '${end == null ? '' : '〜${formatMinute(end)}'}',
+      todo.name,
+    ].join(' ');
+  }
+
+  /// テンプレートの TODO を、表示中の TODO のリストに追加する。
+  Future<void> _addTodosFromTemplate() async {
+    final checklist = _store.currentChecklist;
+    final template = await _chooseTemplate(kind: ChecklistKind.todo);
+    if (template == null || !mounted) return;
+
+    final newTodos = _store.newTodosFromTemplate(checklist, template);
+    if (newTodos.isEmpty) {
+      _showMessage('「${template.name}」のTODOはすべて追加済みです');
+      return;
+    }
+    final result = await showDialog<AddTemplateResult>(
+      context: context,
+      builder: (context) => AddTemplateDialog(
+        templateName: template.name,
+        itemNames: newTodos.map(_todoLabel).toList(),
+        skippedCount: template.length - newTodos.length,
+        unit: '件',
+      ),
+    );
+    if (result == null) return;
+
+    _store.addTemplateTodos(checklist, newTodos);
+  }
+
   Future<void> _addFromTemplate() async {
-    final template = await _chooseTemplate();
+    final template = await _chooseTemplate(kind: ChecklistKind.packing);
     if (template == null || !mounted) return;
 
     // 同じ名前の持ち物がすでにあれば、追加しない。
@@ -311,7 +363,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     );
   }
 
-  /// 表示中のチェックリストの持ち物を、新しいテンプレートとして保存する。
+  /// 表示中のチェックリストの中身を、新しいテンプレートとして保存する。
   Future<void> _saveAsTemplate() async {
     final checklist = _store.currentChecklist;
     final name = await showDialog<String>(
@@ -328,7 +380,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (name == null) return;
 
     final template = _store.addTemplateFromChecklist(name);
-    _showMessage('テンプレート「${template.name}」を作りました（${template.items.length} 個）');
+    _showMessage('テンプレート「${template.name}」を作りました（${template.lengthLabel}）');
   }
 
   /// 表示中のチェックリストの振り返りを開く。
@@ -397,7 +449,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _store.addChecklist(result.name, kind: result.kind);
   }
 
-  /// テンプレートを選び、その持ち物が入った新しいチェックリストを作る。
+  /// テンプレートを選び、その中身が入った新しいリストを作る。
   Future<void> _addChecklistFromTemplate() async {
     _closeDrawer();
     final template = await _chooseTemplate();
@@ -407,7 +459,10 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       context: context,
       builder: (context) => AddTemplateDialog(
         templateName: template.name,
-        itemNames: template.items.map((item) => item.name).toList(),
+        itemNames: template.kind == ChecklistKind.todo
+            ? template.sortedTodos.map(_todoLabel).toList()
+            : template.items.map((item) => item.name).toList(),
+        unit: template.kind == ChecklistKind.todo ? '件' : '個',
         skippedCount: 0,
         suggestedName: _store.datedNameOf(template),
         confirmLabel: '作成',
@@ -604,6 +659,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             store: _store,
             checklist: _store.currentChecklist,
             drawer: _buildDrawer(),
+            onAddFromTemplate: _addTodosFromTemplate,
+            onSaveAsTemplate: _saveAsTemplate,
           );
         }
         final items = isLoading
@@ -816,35 +873,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
             onOpen: _openSuggestions,
             onDismiss: _dismissSuggestions,
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          // 押すたびに「すべて」と「未チェック」を切り替える。ボタンには今の表示を出す。
-          // 幅は固定にする。文字の幅に合わせると、Web 版では日本語フォントの
-          // 読み込み前に測った狭い幅のままになり、文字が切れるため。
-          child: SizedBox(
-            width: 128,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: design.cardInk,
-                backgroundColor: design.card,
-                side: BorderSide(color: design.frame ?? design.separator),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              onPressed: _toggleView,
-              icon: Icon(
-                _store.showUncheckedOnly
-                    ? Icons.filter_alt
-                    : Icons.filter_alt_outlined,
-                size: 18,
-              ),
-              label: Text(
-                _store.showUncheckedOnly ? '未チェック' : 'すべて',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
+        ViewFilterButton(
+          showUncheckedOnly: _store.showUncheckedOnly,
+          onPressed: _toggleView,
         ),
         Expanded(
           child: visibleItems.isEmpty

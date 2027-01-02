@@ -6,11 +6,16 @@ import '../theme/app_design.dart';
 /// [NewListDialog] で決めた内容。
 typedef NewListResult = ({String name, ChecklistKind kind});
 
-/// 新しいリストの種類（持ち物か TODO）と名前を決めるダイアログ。
+/// 新しいリストかテンプレートの、種類（持ち物か TODO）と名前を決めるダイアログ。
 ///
 /// キャンセルしたときは null を返す。
 class NewListDialog extends StatefulWidget {
-  const NewListDialog({super.key});
+  const NewListDialog({super.key, this.title = '新しいリスト', this.label = '名前'});
+
+  final String title;
+
+  /// 名前の入力欄の説明。
+  final String label;
 
   @override
   State<NewListDialog> createState() => _NewListDialogState();
@@ -39,7 +44,7 @@ class _NewListDialogState extends State<NewListDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('新しいリスト'),
+      title: Text(widget.title),
       scrollable: true,
       content: SizedBox(
         width: 320,
@@ -64,7 +69,7 @@ class _NewListDialogState extends State<NewListDialog> {
             TextField(
               controller: _controller,
               decoration: InputDecoration(
-                labelText: '名前',
+                labelText: widget.label,
                 errorText: _errorText,
               ),
               onSubmitted: (_) => _submit(),

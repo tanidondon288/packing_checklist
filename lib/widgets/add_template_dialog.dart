@@ -15,6 +15,7 @@ class AddTemplateDialog extends StatefulWidget {
     required this.skippedCount,
     this.suggestedName,
     this.confirmLabel = '追加する',
+    this.unit = '個',
   });
 
   final String templateName;
@@ -29,6 +30,9 @@ class AddTemplateDialog extends StatefulWidget {
 
   /// 確定ボタンの文字。
   final String confirmLabel;
+
+  /// 数の単位。TODO のときは「件」にする。
+  final String unit;
 
   @override
   State<AddTemplateDialog> createState() => _AddTemplateDialogState();
@@ -87,8 +91,8 @@ class _AddTemplateDialogState extends State<AddTemplateDialog> {
             const SizedBox(height: 20),
           ],
           Text(
-            '次の ${widget.itemNames.length} 個を追加します。\n'
-            '${widget.skippedCount > 0 ? '（すでにある ${widget.skippedCount} 個は追加しません）\n' : ''}'
+            '次の ${widget.itemNames.length} ${widget.unit}を追加します。\n'
+            '${widget.skippedCount > 0 ? '（すでにある ${widget.skippedCount} ${widget.unit}は追加しません）\n' : ''}'
             '\n${widget.itemNames.join('、')}',
           ),
         ],

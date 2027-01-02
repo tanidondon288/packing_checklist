@@ -128,7 +128,7 @@ class _ReviewEditScreenState extends State<ReviewEditScreen> {
         const SnackBar(content: Text('振り返りを保存しました'), persist: false),
       );
     final hasItems = unused.isNotEmpty || missing.isNotEmpty;
-    if (!hasItems || _store.templates.isEmpty) {
+    if (!hasItems || _store.templatesOf(ChecklistKind.packing).isEmpty) {
       Navigator.of(context).pop();
       return;
     }
